@@ -1,0 +1,198 @@
+package io.github.january.appium.command
+
+import org.apache.logging.log4j.Level
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.core.LogEvent
+import org.apache.logging.log4j.core.LoggerContext
+import org.apache.logging.log4j.core.appender.AbstractAppender
+import org.apache.logging.log4j.core.config.Property
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.io.path.exists
+import kotlin.io.path.readText
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTimedValue
+
+/**
+ * Uses plain Unix tools (sh, sleep, echo), so it runs on macOS and Linux
+ * without Android SDK or Xcode.
+ */
+class CommandExecutorTest {
+
+    // ---- Basic contract ----
+
+    @Test
+    fun `successful command returns exit code 0 and trimmed output`() {
+        val result = CommandExecutor.execute("echo", "  hello  ")
+
+        assertTrue(result.isSuccessful)
+        assertEquals("hello", result.output)
+    }
+
+    @Test
+    fun `non-zero exit code is returned as is`() {
+        val result = CommandExecutor.execute("sh", "-c", "exit 7")
+
+        assertFalse(result.isSuccessful)
+        assertEquals(7, result.exitCode)
+    }
+
+    @Test
+    fun `stderr is merged into output`() {
+        val result = CommandExecutor.execute("sh", "-c", "echo out; echo err 1>&2")
+
+        assertTrue("out" in result.output, result.output)
+        assertTrue("err" in result.output, result.output)
+    }
+
+    @Test
+    fun `arguments are passed as is, without a shell`() {
+        // A shell would run the second echo; ProcessBuilder must not.
+        val result = CommandExecutor.execute("echo", "a b; echo injected")
+
+        assertEquals("a b; echo injected", result.output)
+    }
+
+    @Test
+    fun `output larger than the pipe buffer does not block the process`() {
+        // ~64 KB pipe buffer on macOS: without a reader thread
+        // the command would hang until the timeout.
+        val (result, elapsed) = measureTimedValue {
+            CommandExecutor.execute(
+                "sh", "-c", "head -c 200000 /dev/zero | tr '\\0' a",
+                timeout = 10.seconds
+            )
+        }
+
+        assertTrue(result.isSuccessful)
+        assertEquals(200_000, result.output.length)
+        assertTrue(elapsed < 5.seconds, "took $elapsed")
+    }
+
+    @Test
+    fun `missing program gives start failure code`() {
+        val result = CommandExecutor.execute("no-such-program-for-test")
+
+        assertEquals(CommandResult.START_FAILURE_EXIT_CODE, result.exitCode)
+        assertTrue("Cannot run program" in result.output, result.output)
+    }
+
+    @Test
+    fun `command over the timeout is stopped with timeout code`() {
+        val (result, elapsed) = measureTimedValue {
+            CommandExecutor.execute("sleep", "10", timeout = 500.milliseconds)
+        }
+
+        assertEquals(CommandResult.TIMEOUT_EXIT_CODE, result.exitCode)
+        assertTrue("timed out" in result.output, result.output)
+        assertTrue(elapsed < 5.seconds, "took $elapsed")
+    }
+
+    @Test
+    fun `interrupt kills the command and keeps the interrupt flag`() {
+        var result: CommandResult? = null
+        var flagKept = false
+
+        val worker = Thread {
+            result = CommandExecutor.execute("sleep", "10")
+            flagKept = Thread.currentThread().isInterrupted
+        }
+
+        worker.start()
+        Thread.sleep(500)
+        worker.interrupt()
+        worker.join(5_000)
+
+        assertFalse(worker.isAlive, "execute did not return after interrupt")
+        assertEquals(CommandResult.INTERRUPTED_EXIT_CODE, result?.exitCode)
+        assertTrue(flagKept, "interrupt flag was lost")
+    }
+
+    // ---- Review remarks: these describe the expected behaviour ----
+
+    /** Remark 1: waiting for output must not outlive the timeout. */
+    @Test
+    fun `timeout also bounds waiting for output of background children`() {
+        // sh exits at once, but `sleep 4` inherits stdout and keeps it open.
+        val (result, elapsed) = measureTimedValue {
+            CommandExecutor.execute(
+                "sh", "-c", "sleep 4 & echo started",
+                timeout = 1.seconds
+            )
+        }
+
+        assertTrue("started" in result.output, result.output)
+        assertTrue(elapsed < 3.seconds, "execute waited $elapsed for a 1s timeout")
+    }
+
+    /** Remark 2: on timeout, child processes must be stopped too. */
+    @Test
+    fun `timeout stops child processes, not only the command itself`(
+        @TempDir dir: Path
+    ) {
+        val pidFile = dir.resolve("child.pid")
+
+        // The child does not hold stdout, so only the kill behaviour is tested.
+        CommandExecutor.execute(
+            "sh", "-c", "sleep 30 >/dev/null 2>&1 & echo \$! > $pidFile; wait",
+            timeout = 1.seconds
+        )
+
+        assertTrue(pidFile.exists(), "child pid was not written")
+
+        val child = ProcessHandle.of(pidFile.readText().trim().toLong())
+
+        try {
+            Thread.sleep(300)
+
+            assertFalse(
+                child.map(ProcessHandle::isAlive).orElse(false),
+                "child 'sleep 30' outlived the timed-out command"
+            )
+        } finally {
+            child.ifPresent { it.destroyForcibly() }
+        }
+    }
+
+    /** Remark 4: a timeout must be visible in the log on the default level. */
+    @Test
+    fun `timeout is logged as a warning`() {
+        val events = CopyOnWriteArrayList<LogEvent>()
+
+        val appender = object : AbstractAppender(
+            "test-capture", null, null, true, Property.EMPTY_ARRAY
+        ) {
+            override fun append(event: LogEvent) {
+                events += event.toImmutable()
+            }
+        }
+
+        val context = LogManager.getContext(false) as LoggerContext
+        val loggerConfig = context.configuration
+            .getLoggerConfig("io.github.january.appium")
+
+        appender.start()
+        loggerConfig.addAppender(appender, Level.ALL, null)
+        context.updateLoggers()
+
+        try {
+            CommandExecutor.execute("sleep", "10", timeout = 300.milliseconds)
+        } finally {
+            loggerConfig.removeAppender(appender.name)
+            context.updateLoggers()
+            appender.stop()
+        }
+
+        assertTrue(
+            events.any { it.level.isMoreSpecificThan(Level.WARN) },
+            "no WARN or ERROR on timeout, got: " +
+                    events.map { "${it.level} ${it.message.formattedMessage}" }
+        )
+    }
+}

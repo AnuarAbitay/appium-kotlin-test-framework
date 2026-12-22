@@ -1,6 +1,7 @@
 package io.github.january.appium.driver.factory
 
 import io.appium.java_client.ios.IOSDriver
+import io.github.january.appium.config.AppLocale
 import io.github.january.appium.device.data.Device
 import io.github.january.appium.driver.options.IOSOptionsFactory
 import io.github.january.appium.server.AppiumServerManager
@@ -11,7 +12,8 @@ class IOSDriverFactory(
 ) {
 
     fun createDriverForDevice(
-        device: Device
+        device: Device,
+        appLocale: AppLocale? = null
     ): IOSDriver {
         require(device.isIos) {
             "Device '${device.id}' is not an iOS device"
@@ -21,10 +23,12 @@ class IOSDriverFactory(
             "Appium server for iOS device '${device.id}' is not running"
         }
 
-        val options = optionsFactory.create(device)
+        serverManager.waitForServerReady(device)
+
+        val options = optionsFactory.create(device, appLocale)
         val serverUrl = serverManager.getServerUrlForDevice(device)
 
-        return try {
+        val driver = try {
             IOSDriver(
                 serverUrl,
                 options
@@ -37,5 +41,9 @@ class IOSDriverFactory(
                 exception
             )
         }
+
+        optionsFactory.markWdaBuilt(device)
+
+        return driver
     }
 }

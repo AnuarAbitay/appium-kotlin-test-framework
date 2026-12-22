@@ -14,6 +14,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import org.apache.logging.log4j.kotlin.logger
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -67,6 +68,10 @@ object AndroidEmulatorManager {
     private suspend fun shutdownEmulatorsInternal(
         devices: List<Device>
     ) = coroutineScope {
+        if (devices.isEmpty()) {
+            return@coroutineScope
+        }
+
         devices
             .map { device ->
                 async(IO) {
@@ -74,6 +79,31 @@ object AndroidEmulatorManager {
                 }
             }
             .awaitAll()
+
+        restartAdbServer()
+    }
+
+    /**
+     * Killed emulators can leave the ADB server with stale
+     * "offline" entries that break the next boot: start it fresh.
+     * Note: this also reconnects real devices attached over USB.
+     */
+    private fun restartAdbServer() {
+        logger.info { "Restart ADB server" }
+
+        CommandExecutor.execute("adb", "kill-server")
+
+        val startResult = CommandExecutor.execute(
+            "adb",
+            "start-server",
+            timeout = ADB_START_TIMEOUT
+        )
+
+        check(startResult.isSuccessful) {
+            "Failed to start ADB server. " +
+                    "Exit code: ${startResult.exitCode}. " +
+                    "Output: ${startResult.output}"
+        }
     }
 
     private suspend fun startAndPrepareEmulator(
@@ -83,6 +113,8 @@ object AndroidEmulatorManager {
             "Android emulator '${device.id}' is still visible in ADB " +
                     "before startup"
         }
+
+        logger.info { "Boot Android emulator '${device.id}' (${device.deviceName})" }
 
         startEmulator(device)
 
@@ -99,6 +131,8 @@ object AndroidEmulatorManager {
 
         prepareDevice(device.udid)
         resetNetworkViaWifi(device.udid)
+
+        logger.info { "Android emulator '${device.id}' is ready" }
     }
 
     private suspend fun shutdownEmulator(
@@ -563,4 +597,5 @@ object AndroidEmulatorManager {
     private val SHUTDOWN_TIMEOUT = 30.seconds
     private val SHUTDOWN_POLL_INTERVAL = 500.milliseconds
     private val EMULATOR_KILL_COMMAND_TIMEOUT = 15.seconds
+    private val ADB_START_TIMEOUT = 30.seconds
 }

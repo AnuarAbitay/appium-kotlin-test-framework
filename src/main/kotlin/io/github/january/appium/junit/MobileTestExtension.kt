@@ -1,11 +1,16 @@
 package io.github.january.appium.junit
 
+import io.github.january.appium.config.AppLocale
 import io.github.january.appium.runtime.FrameworkRuntimeHolder
 import io.github.january.appium.session.MobileSession
 import io.github.january.appium.session.MobileSessionHolder
+import io.qameta.allure.Allure
+import org.openqa.selenium.OutputType
 import org.junit.jupiter.api.extension.AfterEachCallback
 import org.junit.jupiter.api.extension.BeforeEachCallback
 import org.junit.jupiter.api.extension.ExtensionContext
+import org.junit.jupiter.params.support.ParameterInfo
+import org.apache.logging.log4j.kotlin.logger
 
 class MobileTestExtension :
     BeforeEachCallback,
@@ -23,15 +28,25 @@ class MobileTestExtension :
             "FrameworkRuntime must be started before running mobile tests"
         }
 
+        val testParameters = testParameters(context)
+
+        // An AppLocale argument switches the app language for this test.
+        val appLocale = testParameters
+            .filterIsInstance<AppLocale>()
+            .firstOrNull()
+
         val device = runtime.devicePool.acquire()
+
+        logger.info { "Test '${context.displayName}' runs on '${device.id}'" }
 
         try {
             val driver = runtime.driverManager
-                .createDriverForDevice(device)
+                .createDriverForDevice(device, appLocale)
 
             val session = MobileSession(
                 device = device,
-                driver = driver
+                driver = driver,
+                testParameters = testParameters
             )
 
             MobileSessionHolder.set(session)
@@ -77,6 +92,10 @@ class MobileTestExtension :
 
         val failures = mutableListOf<Throwable>()
 
+        if (context.executionException.isPresent) {
+            attachScreenshot(session)
+        }
+
         try {
             runtime.driverManager
                 .quitDriverForDevice(session.device)
@@ -109,6 +128,31 @@ class MobileTestExtension :
             failures.forEach(cleanupException::addSuppressed)
 
             throw cleanupException
+        }
+    }
+
+    private fun testParameters(
+        context: ExtensionContext
+    ): List<Any?> {
+        // Null for regular tests, set only inside @ParameterizedTest.
+        return ParameterInfo.get(context)
+            ?.arguments
+            ?.toList()
+            .orEmpty()
+    }
+
+    private fun attachScreenshot(session: MobileSession) {
+        // Best effort: a dead session must not hide the test failure.
+        runCatching {
+            val screenshot = session.driver
+                .getScreenshotAs(OutputType.BYTES)
+
+            Allure.addAttachment(
+                "Screenshot on failure (${session.device.id})",
+                "image/png",
+                screenshot.inputStream(),
+                "png"
+            )
         }
     }
 

@@ -16,6 +16,7 @@ import io.github.january.appium.driver.options.AndroidOptionsFactory
 import io.github.january.appium.driver.options.IOSOptionsFactory
 import io.github.january.appium.server.AppiumServerFactory
 import io.github.january.appium.server.AppiumServerManager
+import org.apache.logging.log4j.kotlin.logger
 
 class FrameworkRuntime private constructor(
     val config: FrameworkConfig,
@@ -35,12 +36,19 @@ class FrameworkRuntime private constructor(
                 "FrameworkRuntime cannot be started from state $state"
             }
 
+            logger.info {
+                "Start runtime for devices: " +
+                        devices.joinToString { device -> device.id }
+            }
+
             try {
                 bootDevices()
 
                 serverManager.startServersForDevices(devices)
 
                 state = State.STARTED
+
+                logger.info { "Runtime started" }
             } catch (startException: Exception) {
                 cleanupAfterFailedStart(startException)
 
@@ -59,6 +67,8 @@ class FrameworkRuntime private constructor(
             if (state == State.STOPPED) {
                 return
             }
+
+            logger.info { "Stop runtime" }
 
             val failures = mutableListOf<Throwable>()
 
@@ -209,7 +219,8 @@ class FrameworkRuntime private constructor(
             }
 
             val serverFactory = AppiumServerFactory(
-                appiumJsPath = config.appiumJsPath
+                appiumJsPath = config.appiumJsPath,
+                ocrEnabled = config.ocrEnabled
             )
 
             val serverManager = AppiumServerManager(
@@ -323,7 +334,8 @@ class FrameworkRuntime private constructor(
             val optionsFactory = AndroidOptionsFactory(
                 appPath = config.requireAndroidAppPath(),
                 language = config.language,
-                locale = config.locale
+                locale = config.locale,
+                ocrEnabled = config.ocrEnabled
             )
 
             val driverFactory = AndroidDriverFactory(
@@ -358,7 +370,8 @@ class FrameworkRuntime private constructor(
                 simulatorAppPath = simulatorAppPath,
                 realDeviceAppPath = realDeviceAppPath,
                 language = config.language,
-                locale = config.locale
+                locale = config.locale,
+                ocrEnabled = config.ocrEnabled
             )
 
             val driverFactory = IOSDriverFactory(

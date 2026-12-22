@@ -2,7 +2,14 @@ package io.github.january.appium.server
 
 import io.appium.java_client.service.local.AppiumDriverLocalService
 import io.github.january.appium.device.data.Device
+import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.runBlocking
+import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
+import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
 
 class AppiumServerManager(
@@ -24,27 +31,85 @@ class AppiumServerManager(
         validateDevices(devices)
 
         synchronized(lifecycleLock) {
-            val startedDeviceIds = mutableListOf<String>()
+            val devicesToStart = devices.filter { device ->
+                servers[device.id]?.isRunning != true
+            }
 
-            try {
-                devices.forEach { device ->
-                    val alreadyRunning =
-                        servers[device.id]?.isRunning == true
-
-                    if (!alreadyRunning) {
-                        startServerForDeviceInternal(device)
-                        startedDeviceIds += device.id
+            // Each server takes seconds to boot node: start them all at once.
+            val failures = runBlocking {
+                devicesToStart
+                    .map { device ->
+                        async(IO) {
+                            runCatching {
+                                startServerForDeviceInternal(device)
+                            }.exceptionOrNull()
+                        }
                     }
-                }
-            } catch (startException: Exception) {
+                    .awaitAll()
+                    .filterNotNull()
+            }
+
+            if (failures.isNotEmpty()) {
+                val startException = IllegalStateException(
+                    "Failed to start ${failures.size} Appium server(s)",
+                    failures.first()
+                )
+
+                failures.drop(1).forEach(startException::addSuppressed)
+
                 rollbackStartedServers(
-                    deviceIds = startedDeviceIds,
+                    deviceIds = devicesToStart.map(Device::id),
                     startException = startException
                 )
 
                 throw startException
             }
         }
+    }
+
+    /**
+     * `isRunning` only says the process is up. Before a session,
+     * ask the server itself via GET /status, the same probe Appium
+     * clients use, so a busy or hung server is caught early.
+     */
+    fun waitForServerReady(
+        device: Device,
+        timeout: Duration = DEFAULT_READY_TIMEOUT
+    ) {
+        val baseUrl = getServerUrlForDevice(device)
+            .toString()
+            .trimEnd('/')
+
+        val statusUrl = URI("$baseUrl/status").toURL()
+
+        val deadline = System.nanoTime() + timeout.toNanos()
+
+        while (System.nanoTime() < deadline) {
+            if (respondsOk(statusUrl)) {
+                return
+            }
+
+            Thread.sleep(READY_POLL_MILLIS)
+        }
+
+        error(
+            "Appium server for device '${device.id}' " +
+                    "did not answer $statusUrl within $timeout"
+        )
+    }
+
+    private fun respondsOk(url: URL): Boolean {
+        return runCatching {
+            val connection = url.openConnection() as HttpURLConnection
+
+            try {
+                connection.connectTimeout = HTTP_TIMEOUT_MILLIS
+                connection.readTimeout = HTTP_TIMEOUT_MILLIS
+                connection.responseCode == HttpURLConnection.HTTP_OK
+            } finally {
+                connection.disconnect()
+            }
+        }.getOrDefault(false)
     }
 
     fun startServerForDevice(
@@ -191,5 +256,11 @@ class AppiumServerManager(
             "Duplicate Appium server ports: " +
                     duplicatePorts.joinToString()
         }
+    }
+
+    private companion object {
+        val DEFAULT_READY_TIMEOUT: Duration = Duration.ofSeconds(90)
+        const val READY_POLL_MILLIS = 1_000L
+        const val HTTP_TIMEOUT_MILLIS = 2_000
     }
 }

@@ -8,6 +8,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import org.apache.logging.log4j.kotlin.logger
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -89,6 +90,8 @@ object IOSSimulatorManager {
         }
 
         waitUntilBooted(device)
+
+        logger.info { "iOS simulator '${device.id}' is booted" }
     }
 
     private suspend fun shutdownSimulator(

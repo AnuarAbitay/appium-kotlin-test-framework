@@ -1,6 +1,7 @@
 package io.github.january.appium.driver.options
 
 import io.appium.java_client.android.options.UiAutomator2Options
+import io.github.january.appium.config.AppLocale
 import io.github.january.appium.device.data.Device
 import java.io.File
 import java.time.Duration
@@ -8,7 +9,8 @@ import java.time.Duration
 class AndroidOptionsFactory(
     appPath: String,
     private val language: String,
-    private val locale: String
+    private val locale: String,
+    private val ocrEnabled: Boolean = false
 ) {
 
     private val appFile = File(appPath).absoluteFile
@@ -31,7 +33,13 @@ class AndroidOptionsFactory(
         }
     }
 
-    fun create(device: Device): UiAutomator2Options {
+    /**
+     * @param appLocale language of this test; null means the run-wide one.
+     */
+    fun create(
+        device: Device,
+        appLocale: AppLocale? = null
+    ): UiAutomator2Options {
         require(device.isAndroid) {
             "Device '${device.id}' is not an Android device"
         }
@@ -52,6 +60,9 @@ class AndroidOptionsFactory(
             "chromedriverPort is required for Android device '${device.id}'"
         }
 
+        val sessionLanguage = appLocale?.language ?: language
+        val sessionLocale = appLocale?.locale ?: locale
+
         return UiAutomator2Options()
             .setPlatformName(device.platformName)
             .setPlatformVersion(device.platformVersion)
@@ -59,6 +70,7 @@ class AndroidOptionsFactory(
             .setUdid(device.udid)
             .setAutomationName(device.automationName)
 
+            // Application: wait until the launch activity is really shown.
             .setApp(appFile.path)
             .setAppPackage(appPackage)
             .setAppActivity(appActivity)
@@ -67,11 +79,26 @@ class AndroidOptionsFactory(
             .setAppWaitForLaunch(true)
             .setAppWaitDuration(APP_WAIT_TIMEOUT)
 
-            .setLanguage(language)
-            .setLocale(locale)
+            .setLanguage(sessionLanguage)
+            .setLocale(sessionLocale)
 
+            // Lifecycle: every test starts from a freshly installed app,
+            // no state leaks between tests.
+            .setFullReset(true)
+            .setNoReset(false)
             .setAutoGrantPermissions(true)
+            .setGpsEnabled(true)
 
+            // Device behaviour during the session.
+            .setDisableWindowAnimation(true)
+            .setIsHeadless(true)
+            // Emulators have no lock screen: skip the unlock helper app.
+            .setSkipUnlock(true)
+            // Android 9+ forbids hidden APIs; ignore the warning on emulators.
+            .setIgnoreHiddenApiPolicyError(true)
+
+            // Timeouts: first install of the app and UiAutomator2 server
+            // on a cold emulator takes minutes.
             .setAdbExecTimeout(ADB_EXEC_TIMEOUT)
             .setAndroidInstallTimeout(APP_INSTALL_TIMEOUT)
             .setUiautomator2ServerLaunchTimeout(
@@ -82,8 +109,19 @@ class AndroidOptionsFactory(
             )
             .setNewCommandTimeout(NEW_COMMAND_TIMEOUT)
 
+            // Parallel runs: each device needs its own helper ports.
             .setSystemPort(systemPort)
             .setChromedriverPort(chromedriverPort)
+
+            .apply {
+                // Hides the on-screen keyboard right after typing,
+                // so it never covers the next element.
+                setCapability("appium:hideKeyboard", true)
+
+                if (ocrEnabled) {
+                    withOcrSettings(sessionLanguage)
+                }
+            }
     }
 
     private companion object {

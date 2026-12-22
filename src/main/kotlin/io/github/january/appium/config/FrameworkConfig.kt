@@ -9,7 +9,10 @@ data class FrameworkConfig(
     val iosRealDeviceAppPath: String? = null,
 
     val language: String = DEFAULT_LANGUAGE,
-    val locale: String = DEFAULT_LOCALE
+    val locale: String = DEFAULT_LOCALE,
+
+    // Needs the Appium OCR plugin: `appium plugin install ocr`.
+    val ocrEnabled: Boolean = false
 ) {
 
     init {

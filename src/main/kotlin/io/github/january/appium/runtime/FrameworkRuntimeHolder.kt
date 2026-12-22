@@ -25,7 +25,8 @@ object FrameworkRuntimeHolder {
         return currentRuntime
             ?: error(
                 "FrameworkRuntime has not been initialized. " +
-                        "Create and start it in @BeforeSuite first"
+                        "Run tests through a suite that calls " +
+                        "MobileSuite.start() in @BeforeSuite"
             )
     }
 

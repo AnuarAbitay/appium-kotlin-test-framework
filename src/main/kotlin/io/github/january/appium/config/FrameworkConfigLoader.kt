@@ -33,7 +33,11 @@ object FrameworkConfigLoader {
             locale = getValue(
                 propertyName = LOCALE_PROPERTY,
                 environmentName = LOCALE_ENV
-            ) ?: DEFAULT_LOCALE
+            ) ?: DEFAULT_LOCALE,
+            ocrEnabled = getFlag(
+                propertyName = OCR_ENABLED_PROPERTY,
+                environmentName = OCR_ENABLED_ENV
+            )
         )
     }
 
@@ -51,6 +55,20 @@ object FrameworkConfigLoader {
                     "Set system property '$propertyName', " +
                     "environment variable '$environmentName', " +
                     "or property '$environmentName' in $CONFIG_FILE"
+        }
+    }
+
+    private fun getFlag(
+        propertyName: String,
+        environmentName: String
+    ): Boolean {
+        val value = getValue(
+            propertyName = propertyName,
+            environmentName = environmentName
+        ) ?: return false
+
+        return requireNotNull(value.lowercase().toBooleanStrictOrNull()) {
+            "'$environmentName' must be true or false, but was '$value'"
         }
     }
 
@@ -124,6 +142,12 @@ object FrameworkConfigLoader {
 
     private const val LOCALE_ENV =
         "FRAMEWORK_LOCALE"
+
+    private const val OCR_ENABLED_PROPERTY =
+        "framework.ocr.enabled"
+
+    private const val OCR_ENABLED_ENV =
+        "OCR_ENABLED"
 
     private const val DEFAULT_LANGUAGE = "ru"
     private const val DEFAULT_LOCALE = "RU"

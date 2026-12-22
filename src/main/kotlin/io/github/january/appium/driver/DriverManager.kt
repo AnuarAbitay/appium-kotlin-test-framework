@@ -1,22 +1,34 @@
 package io.github.january.appium.driver
 
 import io.appium.java_client.AppiumDriver
+import io.github.january.appium.config.AppLocale
 import io.github.january.appium.device.data.Device
 import io.github.january.appium.driver.factory.AndroidDriverFactory
 import io.github.january.appium.driver.factory.IOSDriverFactory
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Semaphore
+import org.apache.logging.log4j.kotlin.logger
 
 class DriverManager private constructor(
     private val platformName: String,
     private val supportsDevice: (Device) -> Boolean,
-    private val driverFactory: (Device) -> AppiumDriver
+    private val driverFactory: (Device, AppLocale?) -> AppiumDriver
 ) {
 
     private val drivers =
         ConcurrentHashMap<String, AppiumDriver>()
 
+    // Starting many sessions at once overloads the host (WDA builds,
+    // UiAutomator2 installs), so only a few start at the same time.
+    private val sessionStartPermits =
+        Semaphore(MAX_PARALLEL_SESSION_STARTS, true)
+
+    /**
+     * @param appLocale language of this test; null means the run-wide one.
+     */
     fun createDriverForDevice(
-        device: Device
+        device: Device,
+        appLocale: AppLocale? = null
     ): AppiumDriver {
         require(supportsDevice(device)) {
             "DriverManager is configured for $platformName, " +
@@ -28,7 +40,7 @@ class DriverManager private constructor(
             return existingDriver
         }
 
-        val createdDriver = driverFactory(device)
+        val createdDriver = createDriverWithRetry(device, appLocale)
 
         val existingDriver = drivers.putIfAbsent(
             device.id,
@@ -111,7 +123,52 @@ class DriverManager private constructor(
         }
     }
 
+    private fun createDriverWithRetry(
+        device: Device,
+        appLocale: AppLocale?
+    ): AppiumDriver {
+        var lastFailure: Exception? = null
+        var backoffMillis = INITIAL_BACKOFF_MILLIS
+
+        repeat(MAX_ATTEMPTS) { attempt ->
+            sessionStartPermits.acquire()
+
+            try {
+                return driverFactory(device, appLocale).also {
+                    logger.info { "Session started on '${device.id}'" }
+                }
+            } catch (exception: Exception) {
+                logger.warn {
+                    "Session start ${attempt + 1}/$MAX_ATTEMPTS " +
+                            "on '${device.id}' failed: ${exception.message}"
+                }
+
+                lastFailure?.let(exception::addSuppressed)
+                lastFailure = exception
+            } finally {
+                sessionStartPermits.release()
+            }
+
+            if (attempt < MAX_ATTEMPTS - 1) {
+                Thread.sleep(backoffMillis)
+                backoffMillis = (backoffMillis * 2)
+                    .coerceAtMost(MAX_BACKOFF_MILLIS)
+            }
+        }
+
+        throw IllegalStateException(
+            "Failed to create driver for device '${device.id}' " +
+                    "after $MAX_ATTEMPTS attempts",
+            lastFailure
+        )
+    }
+
     companion object {
+
+        private const val MAX_PARALLEL_SESSION_STARTS = 2
+        private const val MAX_ATTEMPTS = 3
+        private const val INITIAL_BACKOFF_MILLIS = 5_000L
+        private const val MAX_BACKOFF_MILLIS = 30_000L
 
         fun forAndroid(
             androidDriverFactory: AndroidDriverFactory
@@ -119,9 +176,9 @@ class DriverManager private constructor(
             return DriverManager(
                 platformName = "Android",
                 supportsDevice = Device::isAndroid,
-                driverFactory = { device ->
+                driverFactory = { device, appLocale ->
                     androidDriverFactory
-                        .createDriverForDevice(device)
+                        .createDriverForDevice(device, appLocale)
                 }
             )
         }
@@ -132,9 +189,9 @@ class DriverManager private constructor(
             return DriverManager(
                 platformName = "iOS",
                 supportsDevice = Device::isIos,
-                driverFactory = { device ->
+                driverFactory = { device, appLocale ->
                     iosDriverFactory
-                        .createDriverForDevice(device)
+                        .createDriverForDevice(device, appLocale)
                 }
             )
         }
