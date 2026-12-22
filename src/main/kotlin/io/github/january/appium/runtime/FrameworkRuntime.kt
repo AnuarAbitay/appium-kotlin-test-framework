@@ -272,7 +272,10 @@ class FrameworkRuntime private constructor(
             return normalizedIds.map { requestedId ->
                 val matchingDevices = devicesById[requestedId]
                     ?: error(
-                        "Device '$requestedId' was not found in devices.yml"
+                        // Quotes make stray spaces in an id visible.
+                        "Device '$requestedId' was not found in devices.yml. " +
+                                "Configured ids: " +
+                                availableDevices.joinToString { device -> "'${device.id}'" }
                     )
 
                 require(matchingDevices.size == 1) {

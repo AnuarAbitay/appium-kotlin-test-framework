@@ -1,11 +1,13 @@
 package io.github.january.appium.device
 
+import io.github.january.appium.config.FrameworkConfig
 import io.github.january.appium.device.config.DeviceConfigLoader
 import io.github.january.appium.device.config.DeviceConfigValidator
 import io.github.january.appium.device.data.AndroidDevice
 import io.github.january.appium.device.data.Device
 import io.github.january.appium.device.data.DeviceConfig
 import io.github.january.appium.device.data.IOSDevice
+import io.github.january.appium.runtime.FrameworkRuntime
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -99,7 +101,7 @@ class DeviceConfigTest {
             )
         }
 
-        assertTrue("isEmulator" in error.message.orEmpty(), error.message)
+        assertTrue("isEmulator: required field must be set" in error.message.orEmpty(), error.message)
     }
 
     @Test
@@ -124,13 +126,128 @@ class DeviceConfigTest {
     }
 
     @Test
-    fun `duplicate device ids are rejected`() {
-        val error = assertThrows<IllegalArgumentException> {
-            validate(androidEmulator(), iosSimulator().copy(id = "android-emulator-1"))
+    fun `unknown device id lists configured ids with visible spaces`() {
+        val deviceConfig = DeviceConfig(listOf(androidEmulator().copy(id = " android-emulator-1")))
+
+        val error = assertThrows<IllegalStateException> {
+            FrameworkRuntime.create(
+                deviceIds = listOf("android-emulator-1"),
+                config = FrameworkConfig(appiumJsPath = "/tmp/appium.js"),
+                deviceConfig = deviceConfig
+            )
         }
 
-        assertTrue("Duplicate device ids" in error.message.orEmpty(), error.message)
+        assertTrue("Configured ids: ' android-emulator-1'" in error.message.orEmpty(), error.message)
     }
+
+    @Test
+    fun `id used twice in devices yml is rejected when picked`() {
+        val deviceConfig = DeviceConfig(listOf(androidEmulator(), secondEmulator().copy(id = "android-emulator-1")))
+
+        val error = assertThrows<IllegalArgumentException> {
+            FrameworkRuntime.create(
+                deviceIds = listOf("android-emulator-1"),
+                config = FrameworkConfig(appiumJsPath = "/tmp/appium.js"),
+                deviceConfig = deviceConfig
+            )
+        }
+
+        assertTrue("configured 2 times" in error.message.orEmpty(), error.message)
+    }
+
+    @Test
+    fun `parse error says where in the file it is`() {
+        val error = assertThrows<IllegalArgumentException> {
+            DeviceConfigLoader.load("testdata/devices/typo-in-second-device.yml")
+        }
+
+        val message = error.message.orEmpty()
+
+        assertTrue(Regex("line \\d+") in message, message)
+        assertTrue("devices[1]" in message, message)
+    }
+
+    @Test
+    fun `validator reports every problem at once`() {
+        val error = assertThrows<IllegalArgumentException> {
+            validate(iosSimulator().copy(platformVersion = " ", bundleId = " "))
+        }
+
+        val message = error.message.orEmpty()
+
+        assertTrue("platformVersion" in message, message)
+        assertTrue("bundleId" in message, message)
+    }
+
+    @Test
+    fun `empty device list is rejected`() {
+        val error = assertThrows<IllegalArgumentException> { validate() }
+
+        assertTrue("At least one device" in error.message.orEmpty(), error.message)
+    }
+
+    @Test
+    fun `two devices on one Appium port are rejected`() {
+        val error = assertThrows<IllegalArgumentException> {
+            validate(androidEmulator(), secondEmulator().copy(serverPort = 4723))
+        }
+
+        assertTrue("4723 is used by" in error.message.orEmpty(), error.message)
+    }
+
+    @Test
+    fun `two devices with one udid are rejected`() {
+        val error = assertThrows<IllegalArgumentException> {
+            validate(iosSimulator(), iosSimulator().copy(id = "ios-simulator-2", serverPort = 4725, wdaLocalPort = 8101))
+        }
+
+        assertTrue("Duplicate device UDIDs" in error.message.orEmpty(), error.message)
+    }
+
+    @Test
+    fun `odd avd port is rejected`() {
+        val error = assertThrows<IllegalArgumentException> {
+            validate(androidEmulator().copy(avdPort = 5555, udid = "emulator-5555"))
+        }
+
+        assertTrue("must be an even number" in error.message.orEmpty(), error.message)
+    }
+
+    @Test
+    fun `emulator without avd port is rejected`() {
+        val error = assertThrows<IllegalArgumentException> {
+            validate(androidEmulator().copy(avdPort = null))
+        }
+
+        assertTrue("avdPort is required" in error.message.orEmpty(), error.message)
+    }
+
+    @Test
+    fun `real Android phone with avd port is rejected`() {
+        val error = assertThrows<IllegalArgumentException> {
+            validate(androidEmulator().copy(isEmulator = false, udid = "R58M12345"))
+        }
+
+        assertTrue("avdPort must not be configured" in error.message.orEmpty(), error.message)
+    }
+
+    @Test
+    fun `port out of range is rejected`() {
+        val error = assertThrows<IllegalArgumentException> {
+            validate(iosSimulator().copy(wdaLocalPort = 70000))
+        }
+
+        assertTrue("between 1 and 65535" in error.message.orEmpty(), error.message)
+    }
+
+    private fun secondEmulator() = androidEmulator().copy(
+        id = "android-emulator-2",
+        udid = "emulator-5556",
+        avdPort = 5556,
+        serverPort = 4724,
+        systemPort = 8201,
+        chromedriverPort = 9516
+    )
 
     private fun validate(vararg devices: Device) =
         DeviceConfigValidator.validate(DeviceConfig(devices.toList()))

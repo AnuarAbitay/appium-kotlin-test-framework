@@ -7,6 +7,10 @@ import io.github.january.appium.device.data.IOSDevice
 
 object DeviceConfigValidator {
 
+    /**
+     * Checks every device and reports all problems in one error,
+     * so a hand-edited devices.yml is fixed in one pass.
+     */
     fun validate(config: DeviceConfig) {
         val devices = config.devices
 
@@ -14,156 +18,117 @@ object DeviceConfigValidator {
             "At least one device must be configured"
         }
 
-        validateUniqueIds(devices)
-        validateUniqueUdids(devices)
+        val problems = buildList {
+            devices.forEach { device -> checkDevice(device) }
+            checkUniqueUdids(devices)
+            checkUniquePorts(devices)
+        }
 
-        devices.forEach(::validateDevice)
-
-        validateUniquePorts(devices)
+        require(problems.isEmpty()) {
+            "Invalid device configuration, ${problems.size} problem(s):" +
+                    problems.joinToString(separator = "") { problem -> "\n  - $problem" }
+        }
     }
 
-    private fun validateDevice(device: Device) {
-        require(device.id.isNotBlank()) {
+    private fun MutableList<String>.checkDevice(device: Device) {
+        expect(device.id.isNotBlank()) {
             "Device id must not be blank"
         }
 
-        require(device.platformVersion.isNotBlank()) {
+        expect(device.platformVersion.isNotBlank()) {
             "platformVersion must not be blank for device '${device.id}'"
         }
 
-        require(device.deviceName.isNotBlank()) {
+        expect(device.deviceName.isNotBlank()) {
             "deviceName must not be blank for device '${device.id}'"
         }
 
-        require(device.udid.isNotBlank()) {
+        expect(device.udid.isNotBlank()) {
             "udid must not be blank for device '${device.id}'"
         }
 
-        validatePort(
-            deviceId = device.id,
-            fieldName = "serverPort",
-            port = device.serverPort
-        )
+        checkPort(device.id, "serverPort", device.serverPort)
 
         when (device) {
-            is AndroidDevice -> validateAndroidDevice(device)
-            is IOSDevice -> validateIosDevice(device)
+            is AndroidDevice -> checkAndroidDevice(device)
+            is IOSDevice -> checkIosDevice(device)
         }
     }
 
-    private fun validateAndroidDevice(device: AndroidDevice) {
-        validatePort(
-            deviceId = device.id,
-            fieldName = "systemPort",
-            port = device.systemPort
-        )
+    private fun MutableList<String>.checkAndroidDevice(device: AndroidDevice) {
+        checkPort(device.id, "systemPort", device.systemPort)
+        checkPort(device.id, "chromedriverPort", device.chromedriverPort)
 
-        validatePort(
-            deviceId = device.id,
-            fieldName = "chromedriverPort",
-            port = device.chromedriverPort
-        )
-
-        require(device.appPackage.isNotBlank()) {
+        expect(device.appPackage.isNotBlank()) {
             "appPackage must not be blank for Android device '${device.id}'"
         }
 
-        require(device.appActivity.isNotBlank()) {
+        expect(device.appActivity.isNotBlank()) {
             "appActivity must not be blank for Android device '${device.id}'"
         }
 
         if (device.isEmulator) {
-            validateAndroidEmulator(device)
+            checkAndroidEmulator(device)
         } else {
-            require(device.avdPort == null) {
+            expect(device.avdPort == null) {
                 "avdPort must not be configured for real Android device '${device.id}'"
             }
         }
     }
 
-    private fun validateAndroidEmulator(device: AndroidDevice) {
-        val avdPort = requireNotNull(device.avdPort) {
-            "avdPort is required for Android emulator '${device.id}'"
+    /** Checks that depend on avdPort run only when it is set. */
+    private fun MutableList<String>.checkAndroidEmulator(device: AndroidDevice) {
+        val avdPort = device.avdPort
+
+        if (avdPort == null) {
+            add("avdPort is required for Android emulator '${device.id}'")
+            return
         }
 
-        validatePort(
-            deviceId = device.id,
-            fieldName = "avdPort",
-            port = avdPort
-        )
+        checkPort(device.id, "avdPort", avdPort)
 
-        require(avdPort < 65535) {
+        expect(avdPort < 65535) {
             "avdPort=$avdPort is invalid for Android emulator " +
                     "'${device.id}' because port ${avdPort + 1} is also required"
         }
 
-        require(avdPort % 2 == 0) {
+        expect(avdPort % 2 == 0) {
             "avdPort=$avdPort must be an even number " +
                     "for Android emulator '${device.id}'"
         }
 
         val expectedUdid = "emulator-$avdPort"
 
-        require(device.udid == expectedUdid) {
+        expect(device.udid == expectedUdid) {
             "Android emulator '${device.id}' has udid='${device.udid}', " +
                     "but avdPort=$avdPort requires udid='$expectedUdid'"
         }
     }
 
-    private fun validateIosDevice(device: IOSDevice) {
-        validatePort(
-            deviceId = device.id,
-            fieldName = "wdaLocalPort",
-            port = device.wdaLocalPort
-        )
+    private fun MutableList<String>.checkIosDevice(device: IOSDevice) {
+        checkPort(device.id, "wdaLocalPort", device.wdaLocalPort)
 
-        require(device.bundleId.isNotBlank()) {
+        expect(device.bundleId.isNotBlank()) {
             "bundleId must not be blank for iOS device '${device.id}'"
         }
     }
 
-    private fun validateUniqueIds(devices: List<Device>) {
-        val duplicates = devices
-            .groupBy { device -> device.id }
-            .filterValues { matchingDevices ->
-                matchingDevices.size > 1
-            }
-            .keys
-
-        require(duplicates.isEmpty()) {
-            "Duplicate device ids: ${duplicates.joinToString()}"
-        }
-    }
-
-    private fun validateUniqueUdids(devices: List<Device>) {
-        val duplicates = devices
+    private fun MutableList<String>.checkUniqueUdids(devices: List<Device>) {
+        devices
             .groupBy { device -> device.udid }
-            .filterValues { matchingDevices ->
-                matchingDevices.size > 1
+            .filterValues { matchingDevices -> matchingDevices.size > 1 }
+            .forEach { (udid, matchingDevices) ->
+                add(
+                    "Duplicate device UDIDs: '$udid' is used by " +
+                            matchingDevices.joinToString { device -> device.id }
+                )
             }
-            .mapValues { (_, matchingDevices) ->
-                matchingDevices.map { device -> device.id }
-            }
-
-        require(duplicates.isEmpty()) {
-            duplicates.entries.joinToString(
-                prefix = "Duplicate device UDIDs: "
-            ) { (udid, deviceIds) ->
-                "'$udid' is used by ${deviceIds.joinToString()}"
-            }
-        }
     }
 
-    private fun validateUniquePorts(devices: List<Device>) {
+    private fun MutableList<String>.checkUniquePorts(devices: List<Device>) {
         val portUsages = buildList {
             devices.forEach { device ->
-                add(
-                    PortUsage(
-                        port = device.serverPort,
-                        deviceId = device.id,
-                        fieldName = "serverPort"
-                    )
-                )
+                add(PortUsage(device.serverPort, device.id, "serverPort"))
 
                 when (device) {
                     is AndroidDevice -> {
@@ -183,33 +148,36 @@ object DeviceConfigValidator {
             }
         }
 
-        val collisions = portUsages
+        portUsages
             .groupBy { usage -> usage.port }
             .filterValues { usages -> usages.size > 1 }
-
-        require(collisions.isEmpty()) {
-            collisions.entries
-                .sortedBy { (port, _) -> port }
-                .joinToString(
-                    prefix = "Port collisions detected: "
-                ) { (port, usages) ->
-                    val owners = usages.joinToString { usage ->
-                        "${usage.deviceId}.${usage.fieldName}"
-                    }
-
-                    "$port is used by $owners"
+            .toSortedMap()
+            .forEach { (port, usages) ->
+                val owners = usages.joinToString { usage ->
+                    "${usage.deviceId}.${usage.fieldName}"
                 }
-        }
+
+                add("Port collision: $port is used by $owners")
+            }
     }
 
-    private fun validatePort(
+    private fun MutableList<String>.checkPort(
         deviceId: String,
         fieldName: String,
         port: Int
     ) {
-        require(port in 1..65535) {
+        expect(port in 1..65535) {
             "$fieldName=$port is invalid for device '$deviceId'. " +
                     "Port must be between 1 and 65535"
+        }
+    }
+
+    private inline fun MutableList<String>.expect(
+        condition: Boolean,
+        problem: () -> String
+    ) {
+        if (!condition) {
+            add(problem())
         }
     }
 

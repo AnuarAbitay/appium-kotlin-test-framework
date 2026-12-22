@@ -26,16 +26,9 @@ class DevicePool {
             "DevicePool has already been initialized"
         }
 
-        try {
-            validateUniqueIds(devices)
-
-            devices.forEach { device ->
-                registeredDevices[device.id] = device
-                availableDevices.add(device)
-            }
-        } catch (exception: Exception) {
-            clear()
-            throw exception
+        devices.forEach { device ->
+            registeredDevices[device.id] = device
+            availableDevices.add(device)
         }
     }
 
@@ -102,17 +95,5 @@ class DevicePool {
         registeredDevices.clear()
         acquiredDeviceIds.clear()
         initialized.set(false)
-    }
-
-    private fun validateUniqueIds(devices: Collection<Device>) {
-        val duplicateIds = devices
-            .groupingBy { it.id }
-            .eachCount()
-            .filterValues { count -> count > 1 }
-            .keys
-
-        require(duplicateIds.isEmpty()) {
-            "Duplicate device ids: ${duplicateIds.joinToString()}"
-        }
     }
 }

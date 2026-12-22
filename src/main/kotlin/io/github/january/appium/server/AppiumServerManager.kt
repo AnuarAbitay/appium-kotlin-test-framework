@@ -28,8 +28,6 @@ class AppiumServerManager(
             "At least one device is required to start Appium servers"
         }
 
-        validateDevices(devices)
-
         synchronized(lifecycleLock) {
             val devicesToStart = devices.filter { device ->
                 servers[device.id]?.isRunning != true
@@ -233,30 +231,6 @@ class AppiumServerManager(
             }
     }
 
-    private fun validateDevices(
-        devices: List<Device>
-    ) {
-        val duplicateIds = devices
-            .groupingBy(Device::id)
-            .eachCount()
-            .filterValues { count -> count > 1 }
-            .keys
-
-        require(duplicateIds.isEmpty()) {
-            "Duplicate device ids: ${duplicateIds.joinToString()}"
-        }
-
-        val duplicatePorts = devices
-            .groupingBy(Device::serverPort)
-            .eachCount()
-            .filterValues { count -> count > 1 }
-            .keys
-
-        require(duplicatePorts.isEmpty()) {
-            "Duplicate Appium server ports: " +
-                    duplicatePorts.joinToString()
-        }
-    }
 
     private companion object {
         val DEFAULT_READY_TIMEOUT: Duration = Duration.ofSeconds(90)

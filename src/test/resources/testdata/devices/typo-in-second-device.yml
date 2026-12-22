@@ -1,0 +1,27 @@
+# The second device misspells appActivity (line 27).
+devices:
+  - id: "android-emulator-1"
+    deviceName: "Pixel_9"
+    platformName: "Android"
+    platformVersion: "15"
+    isEmulator: true
+    avdPort: 5554
+    udid: "emulator-5554"
+    serverPort: 4723
+    systemPort: 8200
+    chromedriverPort: 9515
+    appPackage: "com.example.app"
+    appActivity: "com.example.app.MainActivity"
+
+  - id: "android-emulator-2"
+    deviceName: "Pixel_9"
+    platformName: "Android"
+    platformVersion: "15"
+    isEmulator: true
+    avdPort: 5556
+    udid: "emulator-5556"
+    serverPort: 4724
+    systemPort: 8201
+    chromedriverPort: 9516
+    appPackage: "com.example.app"
+    appActivty: "com.example.app.MainActivity"
