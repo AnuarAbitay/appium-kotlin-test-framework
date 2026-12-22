@@ -25,7 +25,7 @@ data class FrameworkConfig(
 
     init {
         require(appiumJsPath.isNotBlank()) {
-            "Appium main.js path must not be blank"
+            "APPIUM_JS_PATH must not be blank"
         }
 
         require(deviceWaitTimeout.isPositive()) {

@@ -2,6 +2,7 @@ package io.github.january.appium.server
 
 import io.appium.java_client.service.local.AppiumDriverLocalService
 import io.github.january.appium.device.data.Device
+import io.github.january.appium.waitUntil
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -9,8 +10,9 @@ import kotlinx.coroutines.runBlocking
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
-import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 class AppiumServerManager(
     private val serverFactory: AppiumServerFactory
@@ -39,7 +41,7 @@ class AppiumServerManager(
                     .map { device ->
                         async(IO) {
                             runCatching {
-                                startServerForDeviceInternal(device)
+                                startServer(device)
                             }.exceptionOrNull()
                         }
                     }
@@ -80,20 +82,14 @@ class AppiumServerManager(
 
         val statusUrl = URI("$baseUrl/status").toURL()
 
-        val deadline = System.nanoTime() + timeout.toNanos()
-
-        while (System.nanoTime() < deadline) {
-            if (respondsOk(statusUrl)) {
-                return
-            }
-
-            Thread.sleep(READY_POLL_MILLIS)
+        val isReady = waitUntil(timeout, READY_POLL_INTERVAL) {
+            respondsOk(statusUrl)
         }
 
-        error(
+        check(isReady) {
             "Appium server for device '${device.id}' " +
                     "did not answer $statusUrl within $timeout"
-        )
+        }
     }
 
     private fun respondsOk(url: URL): Boolean {
@@ -110,15 +106,7 @@ class AppiumServerManager(
         }.getOrDefault(false)
     }
 
-    fun startServerForDevice(
-        device: Device
-    ): AppiumDriverLocalService {
-        return synchronized(lifecycleLock) {
-            startServerForDeviceInternal(device)
-        }
-    }
-
-    fun getServerForDevice(
+    private fun getServerForDevice(
         device: Device
     ): AppiumDriverLocalService {
         val server = servers[device.id]
@@ -146,14 +134,6 @@ class AppiumServerManager(
         return servers[device.id]?.isRunning == true
     }
 
-    fun stopServerForDevice(
-        device: Device
-    ) {
-        synchronized(lifecycleLock) {
-            stopServerForDeviceInternal(device.id)
-        }
-    }
-
     fun stopAllServers() {
         synchronized(lifecycleLock) {
             val failures = mutableListOf<Throwable>()
@@ -163,7 +143,7 @@ class AppiumServerManager(
                 .asReversed()
                 .forEach { deviceId ->
                     try {
-                        stopServerForDeviceInternal(deviceId)
+                        stopServer(deviceId)
                     } catch (exception: Exception) {
                         failures += IllegalStateException(
                             "Failed to stop Appium server " +
@@ -185,7 +165,7 @@ class AppiumServerManager(
         }
     }
 
-    private fun startServerForDeviceInternal(
+    private fun startServer(
         device: Device
     ): AppiumDriverLocalService {
         val existingServer = servers[device.id]
@@ -205,7 +185,7 @@ class AppiumServerManager(
         return server
     }
 
-    private fun stopServerForDeviceInternal(
+    private fun stopServer(
         deviceId: String
     ) {
         val server = servers[deviceId]
@@ -224,17 +204,16 @@ class AppiumServerManager(
             .asReversed()
             .forEach { deviceId ->
                 try {
-                    stopServerForDeviceInternal(deviceId)
+                    stopServer(deviceId)
                 } catch (cleanupException: Exception) {
                     startException.addSuppressed(cleanupException)
                 }
             }
     }
 
-
     private companion object {
-        val DEFAULT_READY_TIMEOUT: Duration = Duration.ofSeconds(90)
-        const val READY_POLL_MILLIS = 1_000L
+        val DEFAULT_READY_TIMEOUT = 90.seconds
+        val READY_POLL_INTERVAL = 1.seconds
         const val HTTP_TIMEOUT_MILLIS = 2_000
     }
 }

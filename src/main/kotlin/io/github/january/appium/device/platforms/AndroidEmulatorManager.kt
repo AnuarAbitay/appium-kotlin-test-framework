@@ -9,6 +9,7 @@ import io.github.january.appium.device.platforms.AndroidEmulatorManager.AdbDevic
 import io.github.january.appium.device.platforms.AndroidEmulatorManager.AdbDeviceState.UNKNOWN
 import io.github.january.appium.device.data.AndroidDevice
 import io.github.january.appium.device.data.Device
+import io.github.january.appium.waitUntil
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -63,7 +64,7 @@ class AndroidEmulatorManager(
     fun waitForAvdReady(
         udid: String,
         timeout: Duration = 2.minutes
-    ) = runBlocking {
+    ) {
         waitUntilReady(
             udid = udid,
             timeout = timeout,
@@ -87,7 +88,7 @@ class AndroidEmulatorManager(
             .awaitAll()
     }
 
-    private suspend fun startAndPrepareEmulator(
+    private fun startAndPrepareEmulator(
         device: AndroidDevice
     ) {
         check(getAdbDeviceState(device.udid) == ABSENT) {
@@ -130,7 +131,7 @@ class AndroidEmulatorManager(
         logger.info { "Android emulator '${device.id}' is ready" }
     }
 
-    private suspend fun shutdownEmulator(
+    private fun shutdownEmulator(
         device: Device
     ) {
         val currentState = getAdbDeviceState(device.udid)
@@ -221,7 +222,7 @@ class AndroidEmulatorManager(
             .ifBlank { "(no output)" }
     }
 
-    private suspend fun waitUntilReady(
+    private fun waitUntilReady(
         udid: String,
         timeout: Duration,
         pollInterval: Duration
@@ -388,7 +389,7 @@ class AndroidEmulatorManager(
     }
 
     /** Turns Wi-Fi off and on: an emulator sometimes boots without network. */
-    private suspend fun resetNetworkViaWifi(
+    private fun resetNetworkViaWifi(
         udid: String
     ) {
         val reconnected =
@@ -403,7 +404,7 @@ class AndroidEmulatorManager(
         }
     }
 
-    private suspend fun switchWifi(
+    private fun switchWifi(
         udid: String,
         action: String,
         expectedStatus: String
@@ -425,7 +426,7 @@ class AndroidEmulatorManager(
                 )
     }
 
-    private suspend fun waitForWifiStatus(
+    private fun waitForWifiStatus(
         udid: String,
         expectedStatus: String,
         timeout: Duration = 5.seconds
@@ -486,7 +487,7 @@ class AndroidEmulatorManager(
             ?.getOrNull(1)
     }
 
-    private suspend fun waitForWifiConnection(
+    private fun waitForWifiConnection(
         udid: String,
         timeout: Duration = 5.seconds
     ): Boolean {

@@ -4,26 +4,25 @@ import io.appium.java_client.service.local.AppiumDriverLocalService
 import io.appium.java_client.service.local.AppiumServiceBuilder
 import io.appium.java_client.service.local.flags.GeneralServerFlag
 import io.github.january.appium.command.CommandExecutor
+import io.github.january.appium.command.CommandRunner
 import io.github.january.appium.device.data.Device
 import org.apache.logging.log4j.kotlin.logger
 import java.io.File
+import java.net.InetAddress
 import java.net.ServerSocket
 import java.time.Duration
 
 class AppiumServerFactory(
     appiumJsPath: String,
-    private val ocrEnabled: Boolean = false
+    private val ocrEnabled: Boolean = false,
+    private val commands: CommandRunner = CommandExecutor
 ) {
 
     private val appiumJsFile = File(appiumJsPath)
 
     init {
-        require(appiumJsPath.isNotBlank()) {
-            "Appium main.js path must not be blank"
-        }
-
         require(appiumJsFile.isFile) {
-            "Appium main.js was not found: " +
+            "Appium script from APPIUM_JS_PATH was not found: " +
                     appiumJsFile.absolutePath
         }
     }
@@ -31,15 +30,20 @@ class AppiumServerFactory(
     fun createAndStartServer(
         device: Device
     ): AppiumDriverLocalService {
-        releasePortFromStaleAppium(device.serverPort)
-
         require(isPortAvailable(device.serverPort)) {
-            "Appium server port ${device.serverPort} " +
-                    "for device '${device.id}' is already in use"
+            "Appium server port ${device.serverPort} for device '${device.id}' " +
+                    "is already in use${describePortOwner(device.serverPort)}. " +
+                    "Stop that process or set another serverPort in devices.yml"
         }
 
+        val logFile = File(APPIUM_LOG_DIR, "${device.id}.log")
+
+        // Keep only this run in the log.
+        logFile.delete()
+        logFile.absoluteFile.parentFile.mkdirs()
+
         val service = AppiumDriverLocalService.buildService(
-            createServiceBuilder(device)
+            createServiceBuilder(device, logFile)
         )
 
         try {
@@ -51,7 +55,7 @@ class AppiumServerFactory(
             }
 
             logger.info {
-                "Appium server for '${device.id}' started at ${service.url}"
+                "Appium server for '${device.id}' started at ${service.url}, log: $logFile"
             }
 
             return service
@@ -87,7 +91,8 @@ class AppiumServerFactory(
     }
 
     private fun createServiceBuilder(
-        device: Device
+        device: Device,
+        logFile: File
     ): AppiumServiceBuilder {
         return AppiumServiceBuilder()
             .withIPAddress(LOCALHOST)
@@ -96,6 +101,7 @@ class AppiumServerFactory(
             .withTimeout(
                 Duration.ofSeconds(STARTUP_TIMEOUT_SECONDS)
             )
+            .withLogFile(logFile)
             .withArgument(
                 GeneralServerFlag.LOG_LEVEL,
                 APPIUM_LOG_LEVEL
@@ -111,44 +117,27 @@ class AppiumServerFactory(
     }
 
     /**
-     * A previous run killed with Ctrl+C or a crashed JVM leaves its
-     * Appium server alive and the port busy. Only a process that is
-     * an Appium server is killed: anything else on the port is
-     * reported by the port check instead.
+     * Names the process listening on [port], e.g. an Appium left by a
+     * run stopped with Ctrl+C, or one started for Appium Inspector.
+     * It is never killed: it may belong to someone else.
      */
-    private fun releasePortFromStaleAppium(port: Int) {
-        if (isPortAvailable(port)) {
-            return
-        }
+    private fun describePortOwner(port: Int): String {
+        val pid = commands.execute("lsof", "-nP", "-iTCP:$port", "-sTCP:LISTEN", "-t")
+            .output
+            .lineSequence()
+            .map(String::trim)
+            .firstOrNull(String::isNotEmpty)
+            ?: return ""
 
-        val pids = CommandExecutor.execute(
-            "lsof", "-nP", "-iTCP:$port", "-sTCP:LISTEN", "-t"
-        ).output.lines().map(String::trim).filter(String::isNotEmpty)
+        val command = commands.execute("ps", "-p", pid, "-o", "command=").output.trim()
 
-        pids.forEach { pid ->
-            val command = CommandExecutor.execute(
-                "ps", "-p", pid, "-o", "command="
-            ).output
-
-            if ("appium" in command.lowercase()) {
-                logger.warn { "Kill stale Appium server on port $port (pid $pid)" }
-                CommandExecutor.execute("kill", "-9", pid)
-            }
-        }
-
-        // The OS frees the port shortly after the process dies.
-        repeat(PORT_RELEASE_CHECKS) {
-            if (isPortAvailable(port)) {
-                return
-            }
-
-            Thread.sleep(PORT_RELEASE_POLL_MILLIS)
-        }
+        return " by pid $pid" + if (command.isEmpty()) "" else " ($command)"
     }
 
+    /** Binds the address Appium will use: a wildcard bind succeeds on macOS even when 127.0.0.1 is taken. */
     private fun isPortAvailable(port: Int): Boolean {
         return try {
-            ServerSocket(port).use {
+            ServerSocket(port, 0, InetAddress.getByName(LOCALHOST)).use {
                 true
             }
         } catch (_: Exception) {
@@ -158,10 +147,10 @@ class AppiumServerFactory(
 
     private companion object {
         const val LOCALHOST = "127.0.0.1"
-        const val APPIUM_LOG_LEVEL = "error"
+        // console:file. The file keeps everything to explain a failed session.
+        const val APPIUM_LOG_LEVEL = "error:debug"
+        val APPIUM_LOG_DIR = File("build/appium-logs")
         const val STARTUP_TIMEOUT_SECONDS = 30L
         const val OCR_PLUGIN = "ocr"
-        const val PORT_RELEASE_CHECKS = 10
-        const val PORT_RELEASE_POLL_MILLIS = 500L
     }
 }

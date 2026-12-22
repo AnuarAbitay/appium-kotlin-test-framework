@@ -5,6 +5,7 @@ import io.github.january.appium.command.CommandRunner
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.github.january.appium.device.data.Device
 import io.github.january.appium.device.data.IOSDevice
+import io.github.january.appium.waitUntil
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -99,7 +100,7 @@ class IOSSimulatorManager(
         logger.info { "iOS simulator '${device.id}' is booted" }
     }
 
-    private suspend fun shutdownSimulator(
+    private fun shutdownSimulator(
         device: IOSDevice
     ) {
         when (val currentState = getSimulatorState(device)) {

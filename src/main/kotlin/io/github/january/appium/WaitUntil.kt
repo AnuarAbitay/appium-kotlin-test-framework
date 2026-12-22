@@ -1,14 +1,14 @@
-package io.github.january.appium.device.platforms
+package io.github.january.appium
 
-import kotlinx.coroutines.delay
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Checks [condition] every [pollInterval] until it is true or [timeout] runs out.
  * Returns whether the condition became true; checks once more at the deadline.
+ * Blocks the calling thread: run it on a background thread when waiting for several things at once.
  */
-internal suspend fun waitUntil(
+internal fun waitUntil(
     timeout: Duration,
     pollInterval: Duration = 500.milliseconds,
     condition: () -> Boolean
@@ -20,7 +20,7 @@ internal suspend fun waitUntil(
             return true
         }
 
-        delay(pollInterval)
+        Thread.sleep(pollInterval.inWholeMilliseconds)
     }
 
     return condition()
