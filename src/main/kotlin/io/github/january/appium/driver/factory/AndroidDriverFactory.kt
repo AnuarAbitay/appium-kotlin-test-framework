@@ -1,7 +1,7 @@
 package io.github.january.appium.driver.factory
 
 import io.appium.java_client.android.AndroidDriver
-import io.github.january.appium.config.AppLocale
+import io.github.january.appium.config.AppLanguage
 import io.github.january.appium.device.data.Device
 import io.github.january.appium.device.platforms.AndroidEmulatorManager
 import io.github.january.appium.driver.options.AndroidOptionsFactory
@@ -14,7 +14,7 @@ class AndroidDriverFactory(
 
     fun createDriverForDevice(
         device: Device,
-        appLocale: AppLocale? = null
+        appLanguage: AppLanguage
     ): AndroidDriver {
         require(device.isAndroid) {
             "Device '${device.id}' is not an Android device"
@@ -35,7 +35,7 @@ class AndroidDriverFactory(
 
         serverManager.waitForServerReady(device)
 
-        val options = optionsFactory.create(device, appLocale)
+        val options = optionsFactory.create(device, appLanguage)
         val serverUrl = serverManager.getServerUrlForDevice(device)
 
         return try {

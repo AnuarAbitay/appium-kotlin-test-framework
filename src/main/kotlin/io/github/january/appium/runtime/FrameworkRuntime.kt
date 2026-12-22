@@ -333,8 +333,6 @@ class FrameworkRuntime private constructor(
         ): DriverManager {
             val optionsFactory = AndroidOptionsFactory(
                 appPath = config.requireAndroidAppPath(),
-                language = config.language,
-                locale = config.locale,
                 ocrEnabled = config.ocrEnabled
             )
 
@@ -369,8 +367,6 @@ class FrameworkRuntime private constructor(
             val optionsFactory = IOSOptionsFactory(
                 simulatorAppPath = simulatorAppPath,
                 realDeviceAppPath = realDeviceAppPath,
-                language = config.language,
-                locale = config.locale,
                 ocrEnabled = config.ocrEnabled
             )
 

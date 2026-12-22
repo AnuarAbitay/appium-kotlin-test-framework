@@ -1,7 +1,7 @@
 package io.github.january.appium.driver.factory
 
 import io.appium.java_client.ios.IOSDriver
-import io.github.january.appium.config.AppLocale
+import io.github.january.appium.config.AppLanguage
 import io.github.january.appium.device.data.Device
 import io.github.january.appium.driver.options.IOSOptionsFactory
 import io.github.january.appium.server.AppiumServerManager
@@ -13,7 +13,7 @@ class IOSDriverFactory(
 
     fun createDriverForDevice(
         device: Device,
-        appLocale: AppLocale? = null
+        appLanguage: AppLanguage
     ): IOSDriver {
         require(device.isIos) {
             "Device '${device.id}' is not an iOS device"
@@ -25,7 +25,7 @@ class IOSDriverFactory(
 
         serverManager.waitForServerReady(device)
 
-        val options = optionsFactory.create(device, appLocale)
+        val options = optionsFactory.create(device, appLanguage)
         val serverUrl = serverManager.getServerUrlForDevice(device)
 
         val driver = try {

@@ -1,6 +1,7 @@
 package io.github.january.appium.junit
 
-import io.github.january.appium.config.AppLocale
+import io.github.january.appium.config.AppLanguage
+import io.github.january.appium.config.FrameworkConfig
 import io.github.january.appium.runtime.FrameworkRuntimeHolder
 import io.github.january.appium.session.MobileSession
 import io.github.january.appium.session.MobileSessionHolder
@@ -30,10 +31,7 @@ class MobileTestExtension :
 
         val testParameters = testParameters(context)
 
-        // An AppLocale argument switches the app language for this test.
-        val appLocale = testParameters
-            .filterIsInstance<AppLocale>()
-            .firstOrNull()
+        val appLanguage = sessionAppLanguage(testParameters, runtime.config)
 
         val device = runtime.devicePool.acquire()
 
@@ -41,11 +39,12 @@ class MobileTestExtension :
 
         try {
             val driver = runtime.driverManager
-                .createDriverForDevice(device, appLocale)
+                .createDriverForDevice(device, appLanguage)
 
             val session = MobileSession(
                 device = device,
                 driver = driver,
+                appLanguage = appLanguage,
                 testParameters = testParameters
             )
 
@@ -165,4 +164,17 @@ class MobileTestExtension :
 
         const val SESSION_KEY = "mobile-session"
     }
+}
+
+/**
+ * Language of the session: an [AppLanguage] argument of the test wins,
+ * otherwise the run-wide language from [FrameworkConfig]. Chosen once,
+ * so the driver and the pages always see the same value.
+ */
+internal fun sessionAppLanguage(
+    testParameters: List<Any?>,
+    config: FrameworkConfig
+): AppLanguage {
+    return testParameters.filterIsInstance<AppLanguage>().firstOrNull()
+        ?: config.language
 }

@@ -5,6 +5,7 @@ import io.appium.java_client.AppiumDriver
 import io.appium.java_client.HidesKeyboard
 import io.appium.java_client.pagefactory.AppiumFieldDecorator
 import io.appium.java_client.remote.SupportsContextSwitching
+import io.github.january.appium.config.AppLanguage
 import io.github.january.appium.device.data.Device
 import io.github.january.appium.session.MobileSessionHolder
 import org.openqa.selenium.By
@@ -33,6 +34,10 @@ abstract class PageBase {
 
     protected val device: Device
         get() = MobileSessionHolder.get().device
+
+    /** Language the app runs in, e.g. to pick a localized text for OCR. */
+    protected val appLanguage: AppLanguage
+        get() = MobileSessionHolder.get().appLanguage
 
     init {
         PageFactory.initElements(AppiumFieldDecorator(driver), this)

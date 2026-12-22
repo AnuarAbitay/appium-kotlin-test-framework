@@ -1,7 +1,7 @@
 package io.github.january.appium.driver.options
 
 import io.appium.java_client.ios.options.XCUITestOptions
-import io.github.january.appium.config.AppLocale
+import io.github.january.appium.config.AppLanguage
 import io.github.january.appium.device.data.Device
 import java.io.File
 import java.time.Duration
@@ -10,8 +10,6 @@ import java.util.concurrent.ConcurrentHashMap
 class IOSOptionsFactory(
     private val simulatorAppPath: String,
     private val realDeviceAppPath: String,
-    private val language: String,
-    private val locale: String,
     private val ocrEnabled: Boolean = false
 ) {
 
@@ -23,22 +21,9 @@ class IOSOptionsFactory(
     private val devicesWithBuiltWda: MutableSet<String> =
         ConcurrentHashMap.newKeySet()
 
-    init {
-        require(language.isNotBlank()) {
-            "iOS language must not be blank"
-        }
-
-        require(locale.isNotBlank()) {
-            "iOS locale must not be blank"
-        }
-    }
-
-    /**
-     * @param appLocale language of this test; null means the run-wide one.
-     */
     fun create(
         device: Device,
-        appLocale: AppLocale? = null
+        appLanguage: AppLanguage
     ): XCUITestOptions {
         require(device.isIos) {
             "Device '${device.id}' is not an iOS device"
@@ -58,9 +43,6 @@ class IOSOptionsFactory(
             "wdaLocalPort is required for iOS device '${device.id}'"
         }
 
-        val sessionLanguage = appLocale?.language ?: language
-        val sessionLocale = appLocale?.locale ?: locale
-
         val options = XCUITestOptions()
             .setPlatformName(device.platformName)
             .setPlatformVersion(device.platformVersion)
@@ -71,8 +53,8 @@ class IOSOptionsFactory(
             .setApp(app.absolutePath)
             .setBundleId(bundleId)
 
-            .setLanguage(sessionLanguage)
-            .setLocale(normalizeLocale(sessionLanguage, sessionLocale))
+            .setLanguage(appLanguage.language)
+            .setLocale(appLanguage.iosLocale)
 
             .setWdaLocalPort(wdaLocalPort)
             // Parallel xcodebuild runs clash on a shared WDA build folder.
@@ -94,7 +76,7 @@ class IOSOptionsFactory(
         }
 
         if (ocrEnabled) {
-            options.withOcrSettings(sessionLanguage)
+            options.withOcrSettings(appLanguage)
         }
 
         return options
@@ -186,26 +168,6 @@ class IOSOptionsFactory(
         }
 
         return app
-    }
-
-    /** XCUITest wants `ru_RU`; config may hold `RU` or `ru-RU`. */
-    private fun normalizeLocale(
-        language: String,
-        locale: String
-    ): String {
-        val normalizedLanguage = language
-            .trim()
-            .lowercase()
-
-        val normalizedLocale = locale
-            .trim()
-            .replace('-', '_')
-
-        return if ('_' in normalizedLocale) {
-            normalizedLocale
-        } else {
-            "${normalizedLanguage}_${normalizedLocale.uppercase()}"
-        }
     }
 
     private companion object {

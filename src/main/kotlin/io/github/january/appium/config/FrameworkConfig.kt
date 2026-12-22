@@ -8,8 +8,7 @@ data class FrameworkConfig(
     val iosSimulatorAppPath: String? = null,
     val iosRealDeviceAppPath: String? = null,
 
-    val language: String = DEFAULT_LANGUAGE,
-    val locale: String = DEFAULT_LOCALE,
+    val language: AppLanguage = AppLanguage.DEFAULT,
 
     // Needs the Appium OCR plugin: `appium plugin install ocr`.
     val ocrEnabled: Boolean = false
@@ -18,14 +17,6 @@ data class FrameworkConfig(
     init {
         require(appiumJsPath.isNotBlank()) {
             "Appium main.js path must not be blank"
-        }
-
-        require(language.isNotBlank()) {
-            "Language must not be blank"
-        }
-
-        require(locale.isNotBlank()) {
-            "Locale must not be blank"
         }
     }
 
@@ -51,10 +42,5 @@ data class FrameworkConfig(
         ) {
             "iOS real device application path is not configured"
         }
-    }
-
-    private companion object {
-        const val DEFAULT_LANGUAGE = "ru"
-        const val DEFAULT_LOCALE = "RU"
     }
 }

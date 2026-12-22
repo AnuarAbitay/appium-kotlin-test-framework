@@ -1,0 +1,136 @@
+package io.github.january.appium.config
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+
+/**
+ * Reads src/test/resources/config.properties: it holds a Cyrillic
+ * Android app path and FRAMEWORK_LANGUAGE=kk, and no Appium path,
+ * so each test sets the values it needs as -D properties.
+ */
+class FrameworkConfigLoaderTest {
+
+    /** Environment variables beat the file and cannot be changed from the JVM. */
+    @BeforeEach
+    fun noFrameworkVariablesInEnvironment() {
+        listOf(
+            "APPIUM_JS_PATH", "ANDROID_APP_PATH", "IOS_SIMULATOR_APP_PATH",
+            "IOS_REAL_DEVICE_APP_PATH", "FRAMEWORK_LANGUAGE", "OCR_ENABLED"
+        ).forEach { name ->
+            assumeTrue(System.getenv(name) == null, "$name is set in the environment")
+        }
+    }
+
+    @Test
+    fun `system property wins over the file`() {
+        val config = load("android.app.path" to "/tmp/other.apk")
+
+        assertEquals("/tmp/other.apk", config.androidAppPath)
+    }
+
+    @Test
+    fun `blank system property falls back to the file`() {
+        val config = load("framework.language" to "   ")
+
+        assertEquals(AppLanguage.KK, config.language)
+    }
+
+    @Test
+    fun `value missing everywhere uses the default`() {
+        val config = load()
+
+        assertEquals(false, config.ocrEnabled)
+    }
+
+    @Test
+    fun `language name is read in any case`() {
+        assertEquals(AppLanguage.EN, load("framework.language" to "en").language)
+        assertEquals(AppLanguage.EN, load("framework.language" to "EN").language)
+    }
+
+    @Test
+    fun `unknown language lists the supported ones`() {
+        val error = assertThrows<IllegalArgumentException> {
+            load("framework.language" to "eng")
+        }
+
+        val message = error.message.orEmpty()
+
+        assertTrue("EN, RU, KK" in message, message)
+        assertTrue("framework.language" in message, message)
+    }
+
+    @Test
+    fun `missing Appium path names all three ways to set it`() {
+        val error = assertThrows<IllegalArgumentException> {
+            FrameworkConfigLoader.load()
+        }
+
+        val message = error.message.orEmpty()
+
+        assertTrue("appium.js.path" in message, message)
+        assertTrue("APPIUM_JS_PATH" in message, message)
+        assertTrue("config.properties" in message, message)
+    }
+
+    @Test
+    fun `flag is case-insensitive`() {
+        val config = load("framework.ocr.enabled" to "TRUE")
+
+        assertTrue(config.ocrEnabled)
+    }
+
+    @Test
+    fun `flag other than true or false is rejected`() {
+        assertThrows<IllegalArgumentException> {
+            load("framework.ocr.enabled" to "yes")
+        }
+    }
+
+    /** config.properties is read as UTF-8, not ISO-8859-1. */
+    @Test
+    fun `non-ASCII path from the file is read as written`() {
+        val config = load()
+
+        assertEquals("/Users/Тест/app.apk", config.androidAppPath)
+    }
+
+    /** The error names the -D property too, not only the environment variable. */
+    @Test
+    fun `invalid flag from a system property names that property`() {
+        val error = assertThrows<IllegalArgumentException> {
+            load("framework.ocr.enabled" to "yes")
+        }
+
+        val message = error.message.orEmpty()
+
+        assertTrue("framework.ocr.enabled" in message, message)
+    }
+
+    private fun load(vararg properties: Pair<String, String>): FrameworkConfig {
+        return withSystemProperties("appium.js.path" to "/tmp/appium.js", *properties) {
+            FrameworkConfigLoader.load()
+        }
+    }
+
+    private fun <T> withSystemProperties(
+        vararg properties: Pair<String, String>,
+        block: () -> T
+    ): T {
+        val previous = properties.associate { (name, _) -> name to System.getProperty(name) }
+
+        properties.forEach { (name, value) -> System.setProperty(name, value) }
+
+        try {
+            return block()
+        } finally {
+            previous.forEach { (name, value) ->
+                if (value == null) System.clearProperty(name) else System.setProperty(name, value)
+            }
+        }
+    }
+}

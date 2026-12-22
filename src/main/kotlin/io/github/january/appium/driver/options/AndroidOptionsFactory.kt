@@ -1,15 +1,13 @@
 package io.github.january.appium.driver.options
 
 import io.appium.java_client.android.options.UiAutomator2Options
-import io.github.january.appium.config.AppLocale
+import io.github.january.appium.config.AppLanguage
 import io.github.january.appium.device.data.Device
 import java.io.File
 import java.time.Duration
 
 class AndroidOptionsFactory(
     appPath: String,
-    private val language: String,
-    private val locale: String,
     private val ocrEnabled: Boolean = false
 ) {
 
@@ -23,22 +21,11 @@ class AndroidOptionsFactory(
         require(appFile.isFile) {
             "Android application was not found: ${appFile.path}"
         }
-
-        require(language.isNotBlank()) {
-            "Android language must not be blank"
-        }
-
-        require(locale.isNotBlank()) {
-            "Android locale must not be blank"
-        }
     }
 
-    /**
-     * @param appLocale language of this test; null means the run-wide one.
-     */
     fun create(
         device: Device,
-        appLocale: AppLocale? = null
+        appLanguage: AppLanguage
     ): UiAutomator2Options {
         require(device.isAndroid) {
             "Device '${device.id}' is not an Android device"
@@ -60,9 +47,6 @@ class AndroidOptionsFactory(
             "chromedriverPort is required for Android device '${device.id}'"
         }
 
-        val sessionLanguage = appLocale?.language ?: language
-        val sessionLocale = appLocale?.locale ?: locale
-
         return UiAutomator2Options()
             .setPlatformName(device.platformName)
             .setPlatformVersion(device.platformVersion)
@@ -79,8 +63,8 @@ class AndroidOptionsFactory(
             .setAppWaitForLaunch(true)
             .setAppWaitDuration(APP_WAIT_TIMEOUT)
 
-            .setLanguage(sessionLanguage)
-            .setLocale(sessionLocale)
+            .setLanguage(appLanguage.language)
+            .setLocale(appLanguage.country)
 
             // Lifecycle: every test starts from a freshly installed app,
             // no state leaks between tests.
@@ -119,7 +103,7 @@ class AndroidOptionsFactory(
                 setCapability("appium:hideKeyboard", true)
 
                 if (ocrEnabled) {
-                    withOcrSettings(sessionLanguage)
+                    withOcrSettings(appLanguage)
                 }
             }
     }

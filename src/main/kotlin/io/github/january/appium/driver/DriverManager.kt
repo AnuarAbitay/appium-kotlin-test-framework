@@ -1,7 +1,7 @@
 package io.github.january.appium.driver
 
 import io.appium.java_client.AppiumDriver
-import io.github.january.appium.config.AppLocale
+import io.github.january.appium.config.AppLanguage
 import io.github.january.appium.device.data.Device
 import io.github.january.appium.driver.factory.AndroidDriverFactory
 import io.github.january.appium.driver.factory.IOSDriverFactory
@@ -12,7 +12,7 @@ import org.apache.logging.log4j.kotlin.logger
 class DriverManager private constructor(
     private val platformName: String,
     private val supportsDevice: (Device) -> Boolean,
-    private val driverFactory: (Device, AppLocale?) -> AppiumDriver
+    private val driverFactory: (Device, AppLanguage) -> AppiumDriver
 ) {
 
     private val drivers =
@@ -23,12 +23,9 @@ class DriverManager private constructor(
     private val sessionStartPermits =
         Semaphore(MAX_PARALLEL_SESSION_STARTS, true)
 
-    /**
-     * @param appLocale language of this test; null means the run-wide one.
-     */
     fun createDriverForDevice(
         device: Device,
-        appLocale: AppLocale? = null
+        appLanguage: AppLanguage
     ): AppiumDriver {
         require(supportsDevice(device)) {
             "DriverManager is configured for $platformName, " +
@@ -40,7 +37,7 @@ class DriverManager private constructor(
             return existingDriver
         }
 
-        val createdDriver = createDriverWithRetry(device, appLocale)
+        val createdDriver = createDriverWithRetry(device, appLanguage)
 
         val existingDriver = drivers.putIfAbsent(
             device.id,
@@ -125,7 +122,7 @@ class DriverManager private constructor(
 
     private fun createDriverWithRetry(
         device: Device,
-        appLocale: AppLocale?
+        appLanguage: AppLanguage
     ): AppiumDriver {
         var lastFailure: Exception? = null
         var backoffMillis = INITIAL_BACKOFF_MILLIS
@@ -134,7 +131,7 @@ class DriverManager private constructor(
             sessionStartPermits.acquire()
 
             try {
-                return driverFactory(device, appLocale).also {
+                return driverFactory(device, appLanguage).also {
                     logger.info { "Session started on '${device.id}'" }
                 }
             } catch (exception: Exception) {
@@ -176,9 +173,9 @@ class DriverManager private constructor(
             return DriverManager(
                 platformName = "Android",
                 supportsDevice = Device::isAndroid,
-                driverFactory = { device, appLocale ->
+                driverFactory = { device, appLanguage ->
                     androidDriverFactory
-                        .createDriverForDevice(device, appLocale)
+                        .createDriverForDevice(device, appLanguage)
                 }
             )
         }
@@ -189,9 +186,9 @@ class DriverManager private constructor(
             return DriverManager(
                 platformName = "iOS",
                 supportsDevice = Device::isIos,
-                driverFactory = { device, appLocale ->
+                driverFactory = { device, appLanguage ->
                     iosDriverFactory
-                        .createDriverForDevice(device, appLocale)
+                        .createDriverForDevice(device, appLanguage)
                 }
             )
         }

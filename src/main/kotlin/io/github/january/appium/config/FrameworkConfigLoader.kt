@@ -26,14 +26,10 @@ object FrameworkConfigLoader {
                 propertyName = IOS_REAL_DEVICE_APP_PATH_PROPERTY,
                 environmentName = IOS_REAL_DEVICE_APP_PATH_ENV
             ),
-            language = getValue(
+            language = getLanguage(
                 propertyName = LANGUAGE_PROPERTY,
                 environmentName = LANGUAGE_ENV
-            ) ?: DEFAULT_LANGUAGE,
-            locale = getValue(
-                propertyName = LOCALE_PROPERTY,
-                environmentName = LOCALE_ENV
-            ) ?: DEFAULT_LOCALE,
+            ),
             ocrEnabled = getFlag(
                 propertyName = OCR_ENABLED_PROPERTY,
                 environmentName = OCR_ENABLED_ENV
@@ -68,7 +64,31 @@ object FrameworkConfigLoader {
         ) ?: return false
 
         return requireNotNull(value.lowercase().toBooleanStrictOrNull()) {
-            "'$environmentName' must be true or false, but was '$value'"
+            "Flag must be true or false, but was '$value'. " +
+                    "Check system property '$propertyName', " +
+                    "environment variable '$environmentName' " +
+                    "and property '$environmentName' in $CONFIG_FILE"
+        }
+    }
+
+    /** Accepts the enum name in any case: `EN`, `en`. */
+    private fun getLanguage(
+        propertyName: String,
+        environmentName: String
+    ): AppLanguage {
+        val value = getValue(
+            propertyName = propertyName,
+            environmentName = environmentName
+        ) ?: return AppLanguage.DEFAULT
+
+        return requireNotNull(
+            AppLanguage.entries.find { it.name.equals(value, ignoreCase = true) }
+        ) {
+            "Language must be one of ${AppLanguage.entries.joinToString()}, " +
+                    "but was '$value'. " +
+                    "Check system property '$propertyName', " +
+                    "environment variable '$environmentName' " +
+                    "and property '$environmentName' in $CONFIG_FILE"
         }
     }
 
@@ -83,6 +103,10 @@ object FrameworkConfigLoader {
                 .normalized()
     }
 
+    /**
+     * Reads the file as UTF-8. Properties.load(InputStream) assumes
+     * ISO-8859-1 and garbles non-ASCII paths such as /Users/Тест.
+     */
     private fun loadProperties(): Properties {
         val properties = Properties()
 
@@ -91,8 +115,8 @@ object FrameworkConfigLoader {
             .getResourceAsStream(CONFIG_FILE)
             ?: return properties
 
-        inputStream.use { stream ->
-            properties.load(stream)
+        inputStream.reader(Charsets.UTF_8).use { reader ->
+            properties.load(reader)
         }
 
         return properties
@@ -122,33 +146,23 @@ object FrameworkConfigLoader {
     private const val LANGUAGE_PROPERTY =
         "framework.language"
 
-    private const val LOCALE_PROPERTY =
-        "framework.locale"
-
     private const val APPIUM_JS_PATH_ENV =
         "APPIUM_JS_PATH"
 
     private const val ANDROID_APP_PATH_ENV =
-        "APP_ANDROID_DEVICE_PATH"
+        "ANDROID_APP_PATH"
 
     private const val IOS_SIMULATOR_APP_PATH_ENV =
-        "APP_IOS_EMULATOR_PATH"
+        "IOS_SIMULATOR_APP_PATH"
 
     private const val IOS_REAL_DEVICE_APP_PATH_ENV =
-        "APP_IOS_REAL_DEVICE_PATH"
+        "IOS_REAL_DEVICE_APP_PATH"
 
     private const val LANGUAGE_ENV =
         "FRAMEWORK_LANGUAGE"
-
-    private const val LOCALE_ENV =
-        "FRAMEWORK_LOCALE"
 
     private const val OCR_ENABLED_PROPERTY =
         "framework.ocr.enabled"
 
     private const val OCR_ENABLED_ENV =
-        "OCR_ENABLED"
-
-    private const val DEFAULT_LANGUAGE = "ru"
-    private const val DEFAULT_LOCALE = "RU"
-}
+        "OCR_ENABLED"}
