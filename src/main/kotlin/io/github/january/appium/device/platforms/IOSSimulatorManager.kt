@@ -1,12 +1,14 @@
 package io.github.january.appium.device.platforms
 
 import io.github.january.appium.command.CommandExecutor
+import io.github.january.appium.command.CommandRunner
+import com.fasterxml.jackson.databind.ObjectMapper
 import io.github.january.appium.device.data.Device
+import io.github.january.appium.device.data.IOSDevice
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.apache.logging.log4j.kotlin.logger
 import kotlin.time.Duration
@@ -14,14 +16,17 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-object IOSSimulatorManager {
+/** Boots and shuts down iOS simulators through [commands]. */
+class IOSSimulatorManager(
+    private val commands: CommandRunner = CommandExecutor
+) {
 
     fun bootSimulators(
         devices: List<Device>
     ) = runBlocking {
-        val iosSimulators = devices.filter { device ->
-            device.isIos && device.isEmulator
-        }
+        val iosSimulators = devices
+            .filterIsInstance<IOSDevice>()
+            .filter(Device::isEmulator)
 
         if (iosSimulators.isEmpty()) {
             return@runBlocking
@@ -41,15 +46,15 @@ object IOSSimulatorManager {
     fun shutdownSimulators(
         devices: List<Device>
     ) = runBlocking {
-        val iosSimulators = devices.filter { device ->
-            device.isIos && device.isEmulator
-        }
+        val iosSimulators = devices
+            .filterIsInstance<IOSDevice>()
+            .filter(Device::isEmulator)
 
         shutdownSimulatorsInternal(iosSimulators)
     }
 
     private suspend fun shutdownSimulatorsInternal(
-        devices: List<Device>
+        devices: List<IOSDevice>
     ) = coroutineScope {
         devices
             .map { device ->
@@ -61,16 +66,16 @@ object IOSSimulatorManager {
     }
 
     private fun bootSimulator(
-        device: Device
+        device: IOSDevice
     ) {
         val stateBeforeBoot = getSimulatorState(device)
 
-        check(stateBeforeBoot == SimulatorState.SHUTDOWN) {
+        check(stateBeforeBoot == SimulatorState.Shutdown) {
             "iOS simulator '${device.id}' must be shutdown before boot, " +
                     "but current state is $stateBeforeBoot"
         }
 
-        val result = CommandExecutor.execute(
+        val result = commands.execute(
             "xcrun",
             "simctl",
             "boot",
@@ -82,7 +87,7 @@ object IOSSimulatorManager {
 
         check(
             result.isSuccessful ||
-                    stateAfterCommand == SimulatorState.BOOTED
+                    stateAfterCommand == SimulatorState.Booted
         ) {
             "Failed to boot iOS simulator '${device.id}'. " +
                     "Exit code: ${result.exitCode}. " +
@@ -95,23 +100,31 @@ object IOSSimulatorManager {
     }
 
     private suspend fun shutdownSimulator(
-        device: Device
+        device: IOSDevice
     ) {
         when (val currentState = getSimulatorState(device)) {
-            SimulatorState.ABSENT -> {
+            SimulatorState.Absent -> {
                 error(
                     "iOS simulator '${device.id}' with UDID " +
                             "'${device.udid}' was not found"
                 )
             }
 
-            SimulatorState.SHUTDOWN -> {
+            is SimulatorState.Unavailable -> {
+                error(
+                    "iOS simulator '${device.id}' with UDID '${device.udid}' " +
+                            "is unavailable: ${currentState.reason}. " +
+                            "Install its iOS version in Xcode or pick another simulator"
+                )
+            }
+
+            SimulatorState.Shutdown -> {
                 return
             }
 
-            SimulatorState.BOOTED,
-            SimulatorState.TRANSITIONING -> {
-                val result = CommandExecutor.execute(
+            SimulatorState.Booted,
+            SimulatorState.Transitioning -> {
+                val result = commands.execute(
                     "xcrun",
                     "simctl",
                     "shutdown",
@@ -123,7 +136,7 @@ object IOSSimulatorManager {
 
                 check(
                     result.isSuccessful ||
-                            stateAfterCommand == SimulatorState.SHUTDOWN
+                            stateAfterCommand == SimulatorState.Shutdown
                 ) {
                     "Failed to shutdown iOS simulator '${device.id}'. " +
                             "Current state: $currentState. " +
@@ -137,7 +150,7 @@ object IOSSimulatorManager {
             timeout = SHUTDOWN_TIMEOUT,
             pollInterval = POLL_INTERVAL
         ) {
-            getSimulatorState(device) == SimulatorState.SHUTDOWN
+            getSimulatorState(device) == SimulatorState.Shutdown
         }
 
         check(shutdownCompleted) {
@@ -148,9 +161,9 @@ object IOSSimulatorManager {
     }
 
     private fun waitUntilBooted(
-        device: Device
+        device: IOSDevice
     ) {
-        val result = CommandExecutor.execute(
+        val result = commands.execute(
             "xcrun",
             "simctl",
             "bootstatus",
@@ -161,7 +174,7 @@ object IOSSimulatorManager {
 
         check(
             result.isSuccessful &&
-                    getSimulatorState(device) == SimulatorState.BOOTED
+                    getSimulatorState(device) == SimulatorState.Booted
         ) {
             "iOS simulator '${device.id}' did not finish booting " +
                     "within $BOOT_TIMEOUT. " +
@@ -171,13 +184,14 @@ object IOSSimulatorManager {
     }
 
     private fun getSimulatorState(
-        device: Device
+        device: IOSDevice
     ): SimulatorState {
-        val result = CommandExecutor.execute(
+        val result = commands.execute(
             "xcrun",
             "simctl",
             "list",
-            "devices"
+            "devices",
+            "--json"
         )
 
         check(result.isSuccessful) {
@@ -186,60 +200,44 @@ object IOSSimulatorManager {
                     "Output: ${result.output}"
         }
 
-        val simulatorLine = result.output
-            .lineSequence()
-            .map(String::trim)
-            .firstOrNull { line ->
-                line.contains(device.udid)
-            }
-            ?: return SimulatorState.ABSENT
+        // {"devices": {"<runtime>": [{"udid": ..., "state": "Booted", "isAvailable": true}]}}
+        val simulator = JSON.readTree(result.output)
+            .path("devices")
+            .flatMap { runtimeDevices -> runtimeDevices }
+            .firstOrNull { node -> node.path("udid").asText() == device.udid }
+            ?: return SimulatorState.Absent
 
-        return when {
-            simulatorLine.contains(
-                "(Booted)",
-                ignoreCase = true
-            ) -> SimulatorState.BOOTED
+        if (!simulator.path("isAvailable").asBoolean(true)) {
+            return SimulatorState.Unavailable(
+                reason = simulator.path("availabilityError").asText()
+                    .ifBlank { "simctl marks it unavailable" }
+            )
+        }
 
-            simulatorLine.contains(
-                "(Shutdown)",
-                ignoreCase = true
-            ) -> SimulatorState.SHUTDOWN
-
-            else -> SimulatorState.TRANSITIONING
+        return when (simulator.path("state").asText()) {
+            "Booted" -> SimulatorState.Booted
+            "Shutdown" -> SimulatorState.Shutdown
+            else -> SimulatorState.Transitioning
         }
     }
 
-    private suspend fun waitUntil(
-        timeout: Duration,
-        pollInterval: Duration,
-        condition: () -> Boolean
-    ): Boolean {
-        val deadline =
-            System.nanoTime() + timeout.inWholeNanoseconds
-
-        while (System.nanoTime() < deadline) {
-            if (condition()) {
-                return true
-            }
-
-            delay(pollInterval)
-        }
-
-        return condition()
+    private sealed interface SimulatorState {
+        data object Absent : SimulatorState
+        data object Shutdown : SimulatorState
+        data object Booted : SimulatorState
+        data object Transitioning : SimulatorState
+        data class Unavailable(val reason: String) : SimulatorState
     }
 
-    private enum class SimulatorState {
-        ABSENT,
-        SHUTDOWN,
-        BOOTED,
-        TRANSITIONING
+    private companion object {
+        val BOOT_TIMEOUT = 2.minutes
+        val BOOT_COMMAND_TIMEOUT = 30.seconds
+
+        val SHUTDOWN_TIMEOUT = 30.seconds
+        val SHUTDOWN_COMMAND_TIMEOUT = 30.seconds
+
+        val POLL_INTERVAL = 500.milliseconds
+
+        val JSON = ObjectMapper()
     }
-
-    private val BOOT_TIMEOUT = 2.minutes
-    private val BOOT_COMMAND_TIMEOUT = 30.seconds
-
-    private val SHUTDOWN_TIMEOUT = 30.seconds
-    private val SHUTDOWN_COMMAND_TIMEOUT = 30.seconds
-
-    private val POLL_INTERVAL = 500.milliseconds
 }

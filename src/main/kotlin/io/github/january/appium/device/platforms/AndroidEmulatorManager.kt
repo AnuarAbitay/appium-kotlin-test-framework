@@ -1,6 +1,7 @@
 package io.github.january.appium.device.platforms
 
 import io.github.january.appium.command.CommandExecutor
+import io.github.january.appium.command.CommandRunner
 import io.github.january.appium.device.platforms.AndroidEmulatorManager.AdbDeviceState.ABSENT
 import io.github.january.appium.device.platforms.AndroidEmulatorManager.AdbDeviceState.OFFLINE
 import io.github.january.appium.device.platforms.AndroidEmulatorManager.AdbDeviceState.ONLINE
@@ -12,15 +13,20 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.apache.logging.log4j.kotlin.logger
+import java.io.File
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-object AndroidEmulatorManager {
+/** Starts, prepares and stops Android emulators through [commands]. */
+class AndroidEmulatorManager(
+    private val commands: CommandRunner = CommandExecutor,
+    // false opens an emulator window: handy to watch a test locally.
+    private val headless: Boolean = true
+) {
 
     fun bootEmulators(
         devices: List<Device>
@@ -79,31 +85,6 @@ object AndroidEmulatorManager {
                 }
             }
             .awaitAll()
-
-        restartAdbServer()
-    }
-
-    /**
-     * Killed emulators can leave the ADB server with stale
-     * "offline" entries that break the next boot: start it fresh.
-     * Note: this also reconnects real devices attached over USB.
-     */
-    private fun restartAdbServer() {
-        logger.info { "Restart ADB server" }
-
-        CommandExecutor.execute("adb", "kill-server")
-
-        val startResult = CommandExecutor.execute(
-            "adb",
-            "start-server",
-            timeout = ADB_START_TIMEOUT
-        )
-
-        check(startResult.isSuccessful) {
-            "Failed to start ADB server. " +
-                    "Exit code: ${startResult.exitCode}. " +
-                    "Output: ${startResult.output}"
-        }
     }
 
     private suspend fun startAndPrepareEmulator(
@@ -116,13 +97,27 @@ object AndroidEmulatorManager {
 
         logger.info { "Boot Android emulator '${device.id}' (${device.deviceName})" }
 
-        startEmulator(device)
+        val logFile = File(EMULATOR_LOG_DIR, "${device.id}.log")
+        val emulator = startEmulator(device, logFile)
 
-        waitUntilReady(
-            udid = device.udid,
+        val isReady = waitUntil(
             timeout = BOOT_TIMEOUT,
             pollInterval = BOOT_POLL_INTERVAL
-        )
+        ) {
+            check(emulator.isAlive) {
+                "Android emulator '${device.id}' exited with code ${emulator.exitValue()} " +
+                        "during boot. Last output:\n${lastLines(logFile)}\n" +
+                        "Full log: ${logFile.absolutePath}"
+            }
+
+            isDeviceReady(device.udid)
+        }
+
+        check(isReady) {
+            "Android emulator '${device.id}' was not ready within $BOOT_TIMEOUT. " +
+                    "Current ADB state: ${getAdbDeviceState(device.udid)}. " +
+                    "Emulator log: ${logFile.absolutePath}"
+        }
 
         setDeviceName(
             udid = device.udid,
@@ -144,7 +139,7 @@ object AndroidEmulatorManager {
             return
         }
 
-        val shutdownResult = CommandExecutor.execute(
+        val shutdownResult = commands.execute(
             "adb",
             "-s",
             device.udid,
@@ -179,8 +174,9 @@ object AndroidEmulatorManager {
     }
 
     private fun startEmulator(
-        device: AndroidDevice
-    ) {
+        device: AndroidDevice,
+        logFile: File
+    ): Process {
         val avdName = device.deviceName
 
         val consolePort = requireNotNull(device.avdPort) {
@@ -189,48 +185,40 @@ object AndroidEmulatorManager {
 
         val adbPort = consolePort + 1
 
-        CommandExecutor.startInBackground(
-            "emulator",
-            "-avd",
-            avdName,
+        val arguments = buildList {
+            add("emulator")
+            addAll(listOf("-avd", avdName))
+            addAll(listOf("-ports", "$consolePort,$adbPort"))
 
-            "-ports",
-            "$consolePort,$adbPort",
+            if (headless) {
+                add("-no-window")
+            }
 
-            "-no-snapshot-load",
-            "-no-snapshot-save",
-            "-no-window",
+            // Software rendering works everywhere, including CI without a GPU.
+            addAll(listOf("-gpu", "swiftshader_indirect", "-feature", "-Vulkan"))
 
-            "-gpu",
-            "swiftshader_indirect",
+            // A clean device for every run.
+            addAll(listOf("-wipe-data", "-no-snapshot-load", "-no-snapshot-save"))
 
-            "-feature",
-            "-Vulkan",
+            addAll(listOf("-no-audio", "-no-boot-anim", "-camera-back", "none", "-camera-front", "none"))
+            addAll(listOf("-netspeed", "full", "-netdelay", "none", "-skip-adb-auth"))
+        }
 
-            "-wipe-data",
-            "-no-audio",
-            "-no-boot-anim",
-
-            "-camera-back",
-            "none",
-
-            "-camera-front",
-            "none",
-
-            "-netspeed",
-            "full",
-
-            "-netdelay",
-            "none",
-
-            "-skip-adb-auth",
-
-            "-memory",
-            "2048",
-
-            "-cores",
-            "2"
+        return commands.startInBackground(
+            *arguments.toTypedArray(),
+            outputFile = logFile
         )
+    }
+
+    private fun lastLines(file: File): String {
+        if (!file.exists()) {
+            return "(no output)"
+        }
+
+        return file.readLines()
+            .takeLast(LOG_LINES_IN_ERROR)
+            .joinToString("\n")
+            .ifBlank { "(no output)" }
     }
 
     private suspend fun waitUntilReady(
@@ -262,7 +250,7 @@ object AndroidEmulatorManager {
     private fun isAdbConnected(
         udid: String
     ): Boolean {
-        val result = CommandExecutor.execute(
+        val result = commands.execute(
             "adb",
             "-s",
             udid,
@@ -276,7 +264,7 @@ object AndroidEmulatorManager {
     private fun isBootCompleted(
         udid: String
     ): Boolean {
-        val result = CommandExecutor.execute(
+        val result = commands.execute(
             "adb",
             "-s",
             udid,
@@ -292,7 +280,7 @@ object AndroidEmulatorManager {
     private fun isPackageManagerReady(
         udid: String
     ): Boolean {
-        val result = CommandExecutor.execute(
+        val result = commands.execute(
             "adb",
             "-s",
             udid,
@@ -309,7 +297,7 @@ object AndroidEmulatorManager {
     private fun getAdbDeviceState(
         udid: String
     ): AdbDeviceState {
-        val result = CommandExecutor.execute(
+        val result = commands.execute(
             "adb",
             "devices"
         )
@@ -347,7 +335,7 @@ object AndroidEmulatorManager {
         udid: String,
         name: String
     ) {
-        val result = CommandExecutor.execute(
+        val result = commands.execute(
             "adb",
             "-s",
             udid,
@@ -369,137 +357,72 @@ object AndroidEmulatorManager {
     private fun prepareDevice(
         udid: String
     ) {
-        val commands = listOf(
-            listOf(
-                "shell",
-                "settings",
-                "put",
-                "global",
-                "window_animation_scale",
-                "0"
-            ),
-            listOf(
-                "shell",
-                "settings",
-                "put",
-                "global",
-                "transition_animation_scale",
-                "0"
-            ),
-            listOf(
-                "shell",
-                "settings",
-                "put",
-                "global",
-                "animator_duration_scale",
-                "0"
-            ),
-            listOf(
-                "shell",
-                "settings",
-                "put",
-                "system",
-                "screen_brightness_mode",
-                "0"
-            ),
-            listOf(
-                "shell",
-                "settings",
-                "put",
-                "system",
-                "screen_brightness",
-                "255"
-            ),
-            listOf(
-                "shell",
-                "settings",
-                "put",
-                "global",
-                "stay_on_while_plugged_in",
-                "3"
-            ),
-            listOf(
-                "shell",
-                "settings",
-                "put",
-                "system",
-                "screen_off_timeout",
-                "2147483647"
-            ),
-            listOf(
-                "shell",
-                "logcat",
-                "-G",
-                "2M"
-            ),
-            listOf(
-                "shell",
-                "settings",
-                "put",
-                "system",
-                "accelerometer_rotation",
-                "1"
-            )
-        )
+        // namespace, key, value for `adb shell settings put`
+        val settings = listOf(
+            "global window_animation_scale 0",
+            "global transition_animation_scale 0",
+            "global animator_duration_scale 0",
+            "system screen_brightness_mode 0",
+            "system screen_brightness 255",
+            "global stay_on_while_plugged_in 3",
+            "system screen_off_timeout 2147483647",
+            "system accelerometer_rotation 0"
+        ).map { setting -> listOf("shell", "settings", "put") + setting.split(" ") } +
+                listOf(listOf("shell", "logcat", "-G", "2M"))
 
-        commands.forEach { command ->
-            CommandExecutor.execute(
+        settings.forEach { command ->
+            val result = commands.execute(
                 "adb",
                 "-s",
                 udid,
                 *command.toTypedArray()
             )
+
+            if (!result.isSuccessful) {
+                logger.warn {
+                    "Device setting '${command.joinToString(" ")}' failed on $udid: " +
+                            result.output.trim()
+                }
+            }
         }
     }
 
+    /** Turns Wi-Fi off and on: an emulator sometimes boots without network. */
     private suspend fun resetNetworkViaWifi(
         udid: String
     ) {
-        val disableResult = CommandExecutor.execute(
+        val reconnected =
+            switchWifi(udid, action = "disable", expectedStatus = "disabled") &&
+                    switchWifi(udid, action = "enable", expectedStatus = "enabled") &&
+                    waitForWifiConnection(udid)
+
+        if (!reconnected) {
+            logger.warn {
+                "Wi-Fi did not reconnect on $udid: tests that need network may fail"
+            }
+        }
+    }
+
+    private suspend fun switchWifi(
+        udid: String,
+        action: String,
+        expectedStatus: String
+    ): Boolean {
+        val result = commands.execute(
             "adb",
             "-s",
             udid,
             "shell",
             "svc",
             "wifi",
-            "disable"
+            action
         )
 
-        if (!disableResult.isSuccessful) {
-            return
-        }
-
-        if (!waitForWifiStatus(
-                udid = udid,
-                expectedStatus = "disabled"
-            )
-        ) {
-            return
-        }
-
-        val enableResult = CommandExecutor.execute(
-            "adb",
-            "-s",
-            udid,
-            "shell",
-            "svc",
-            "wifi",
-            "enable"
-        )
-
-        if (!enableResult.isSuccessful) {
-            return
-        }
-
-        if (!waitForWifiStatus(
-                udid = udid,
-                expectedStatus = "enabled"
-            )
-        ) {
-            return
-        }
-
-        waitForWifiConnection(udid)
+        return result.isSuccessful &&
+                waitForWifiStatus(
+                    udid = udid,
+                    expectedStatus = expectedStatus
+                )
     }
 
     private suspend fun waitForWifiStatus(
@@ -508,7 +431,7 @@ object AndroidEmulatorManager {
         timeout: Duration = 5.seconds
     ): Boolean {
         return waitUntil(timeout) {
-            val result = CommandExecutor.execute(
+            val result = commands.execute(
                 "adb",
                 "-s",
                 udid,
@@ -536,7 +459,7 @@ object AndroidEmulatorManager {
     private fun getConnectedSsid(
         udid: String
     ): String? {
-        val result = CommandExecutor.execute(
+        val result = commands.execute(
             "adb",
             "-s",
             udid,
@@ -572,32 +495,17 @@ object AndroidEmulatorManager {
         }
     }
 
-    private suspend fun waitUntil(
-        timeout: Duration,
-        pollInterval: Duration = 500.milliseconds,
-        condition: () -> Boolean
-    ): Boolean {
-        val deadline =
-            System.nanoTime() + timeout.inWholeNanoseconds
+    private companion object {
+        val BOOT_TIMEOUT = 4.minutes
+        val BOOT_POLL_INTERVAL = 2.seconds
 
-        while (System.nanoTime() < deadline) {
-            if (condition()) {
-                return true
-            }
+        val SHUTDOWN_TIMEOUT = 30.seconds
+        val SHUTDOWN_POLL_INTERVAL = 500.milliseconds
+        val EMULATOR_KILL_COMMAND_TIMEOUT = 15.seconds
 
-            delay(pollInterval)
-        }
-
-        return condition()
+        val EMULATOR_LOG_DIR = File("build/emulator-logs")
+        const val LOG_LINES_IN_ERROR = 10
     }
-
-    private val BOOT_TIMEOUT = 4.minutes
-    private val BOOT_POLL_INTERVAL = 2.seconds
-
-    private val SHUTDOWN_TIMEOUT = 30.seconds
-    private val SHUTDOWN_POLL_INTERVAL = 500.milliseconds
-    private val EMULATOR_KILL_COMMAND_TIMEOUT = 15.seconds
-    private val ADB_START_TIMEOUT = 30.seconds
 
     /** State of a device in `adb devices`; ABSENT when it is not listed. */
     private enum class AdbDeviceState {

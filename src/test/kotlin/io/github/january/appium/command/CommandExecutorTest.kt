@@ -197,4 +197,14 @@ class CommandExecutorTest {
                     events.map { "${it.level} ${it.message.formattedMessage}" }
         )
     }
+
+    @Test
+    fun `background command writes stdout and stderr to its output file`(@TempDir dir: Path) {
+        val outputFile = dir.resolve("logs/emulator.log").toFile()
+
+        CommandExecutor.startInBackground("sh", "-c", "echo out; echo err >&2", outputFile = outputFile)
+            .waitFor()
+
+        assertEquals("out\nerr\n", outputFile.readText())
+    }
 }

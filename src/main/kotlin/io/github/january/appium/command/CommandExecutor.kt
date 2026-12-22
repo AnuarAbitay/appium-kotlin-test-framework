@@ -4,6 +4,7 @@ import io.github.january.appium.command.CommandResult.Companion.INTERRUPTED_EXIT
 import io.github.january.appium.command.CommandResult.Companion.START_FAILURE_EXIT_CODE
 import io.github.january.appium.command.CommandResult.Companion.TIMEOUT_EXIT_CODE
 import org.apache.logging.log4j.kotlin.logger
+import java.io.File
 import java.io.IOException
 import java.io.StringWriter
 import java.util.concurrent.TimeUnit.MILLISECONDS
@@ -106,12 +107,14 @@ object CommandExecutor : CommandRunner {
     }
 
     /** The output goes straight to the console of the test run. */
-    override fun startInBackground(vararg command: String): Process {
-        logger.info { "Start in background: ${command.joinToString(" ")}" }
+    override fun startInBackground(vararg command: String, outputFile: File): Process {
+        logger.info { "Start in background: ${command.joinToString(" ")}, output: $outputFile" }
+
+        outputFile.absoluteFile.parentFile.mkdirs()
 
         return ProcessBuilder(*command)
-            .redirectOutput(ProcessBuilder.Redirect.INHERIT)
-            .redirectError(ProcessBuilder.Redirect.INHERIT)
+            .redirectErrorStream(true)
+            .redirectOutput(outputFile)
             .start()
     }
 

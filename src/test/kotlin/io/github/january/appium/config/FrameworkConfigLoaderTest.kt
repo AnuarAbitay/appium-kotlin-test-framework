@@ -1,6 +1,7 @@
 package io.github.january.appium.config
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
@@ -20,7 +21,7 @@ class FrameworkConfigLoaderTest {
     fun noFrameworkVariablesInEnvironment() {
         listOf(
             "APPIUM_JS_PATH", "ANDROID_APP_PATH", "IOS_SIMULATOR_APP_PATH",
-            "IOS_REAL_DEVICE_APP_PATH", "FRAMEWORK_LANGUAGE", "OCR_ENABLED", "DEVICE_WAIT_TIMEOUT"
+            "IOS_REAL_DEVICE_APP_PATH", "FRAMEWORK_LANGUAGE", "OCR_ENABLED", "DEVICE_WAIT_TIMEOUT", "EMULATOR_HEADLESS"
         ).forEach { name ->
             assumeTrue(System.getenv(name) == null, "$name is set in the environment")
         }
@@ -98,6 +99,16 @@ class FrameworkConfigLoaderTest {
 
         assertTrue("'soon'" in message, message)
         assertTrue("DEVICE_WAIT_TIMEOUT" in message, message)
+    }
+
+    @Test
+    fun `emulator runs without a window by default`() {
+        assertTrue(load().emulatorHeadless)
+    }
+
+    @Test
+    fun `emulator window can be turned on`() {
+        assertFalse(load("framework.emulator.headless" to "false").emulatorHeadless)
     }
 
     @Test

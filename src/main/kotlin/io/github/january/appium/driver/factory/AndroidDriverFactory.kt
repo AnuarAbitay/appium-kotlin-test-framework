@@ -9,7 +9,8 @@ import io.github.january.appium.server.AppiumServerManager
 
 class AndroidDriverFactory(
     private val optionsFactory: AndroidOptionsFactory,
-    private val serverManager: AppiumServerManager
+    private val serverManager: AppiumServerManager,
+    private val emulatorManager: AndroidEmulatorManager
 ) {
 
     fun createDriverForDevice(
@@ -26,7 +27,7 @@ class AndroidDriverFactory(
 
             // An emulator can drop out of ADB between tests (a crash,
             // a restarted ADB server): check it before installing the app.
-            AndroidEmulatorManager.waitForAvdReady(device.udid)
+            emulatorManager.waitForAvdReady(device.udid)
         }
 
         serverManager.waitForServerReady(device)

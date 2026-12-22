@@ -33,7 +33,13 @@ object FrameworkConfigLoader {
             ),
             ocrEnabled = getFlag(
                 propertyName = OCR_ENABLED_PROPERTY,
-                environmentName = OCR_ENABLED_ENV
+                environmentName = OCR_ENABLED_ENV,
+                default = false
+            ),
+            emulatorHeadless = getFlag(
+                propertyName = EMULATOR_HEADLESS_PROPERTY,
+                environmentName = EMULATOR_HEADLESS_ENV,
+                default = true
             ),
             deviceWaitTimeout = getDuration(
                 propertyName = DEVICE_WAIT_TIMEOUT_PROPERTY,
@@ -61,12 +67,13 @@ object FrameworkConfigLoader {
 
     private fun getFlag(
         propertyName: String,
-        environmentName: String
+        environmentName: String,
+        default: Boolean
     ): Boolean {
         val value = getValue(
             propertyName = propertyName,
             environmentName = environmentName
-        ) ?: return false
+        ) ?: return default
 
         return requireNotNull(value.lowercase().toBooleanStrictOrNull()) {
             "Flag must be true or false, but was '$value'. " +
@@ -195,4 +202,10 @@ object FrameworkConfigLoader {
 
     private const val DEVICE_WAIT_TIMEOUT_ENV =
         "DEVICE_WAIT_TIMEOUT"
+
+    private const val EMULATOR_HEADLESS_PROPERTY =
+        "framework.emulator.headless"
+
+    private const val EMULATOR_HEADLESS_ENV =
+        "EMULATOR_HEADLESS"
 }

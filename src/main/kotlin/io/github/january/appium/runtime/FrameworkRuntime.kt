@@ -23,7 +23,9 @@ class FrameworkRuntime private constructor(
     val devices: List<Device>,
     val devicePool: DevicePool,
     val serverManager: AppiumServerManager,
-    val driverManager: DriverManager
+    val driverManager: DriverManager,
+    private val emulatorManager: AndroidEmulatorManager,
+    private val simulatorManager: IOSSimulatorManager
 ) {
 
     private val lifecycleLock = Any()
@@ -124,11 +126,11 @@ class FrameworkRuntime private constructor(
     private fun bootDevices() {
         when {
             devices.all(Device::isAndroid) -> {
-                AndroidEmulatorManager.bootEmulators(devices)
+                emulatorManager.bootEmulators(devices)
             }
 
             devices.all(Device::isIos) -> {
-                IOSSimulatorManager.bootSimulators(devices)
+                simulatorManager.bootSimulators(devices)
             }
 
             else -> error(
@@ -141,11 +143,11 @@ class FrameworkRuntime private constructor(
     private fun shutdownDevices() {
         when {
             devices.all(Device::isAndroid) -> {
-                AndroidEmulatorManager.shutdownEmulators(devices)
+                emulatorManager.shutdownEmulators(devices)
             }
 
             devices.all(Device::isIos) -> {
-                IOSSimulatorManager.shutdownSimulators(devices)
+                simulatorManager.shutdownSimulators(devices)
             }
 
             else -> error(
@@ -227,10 +229,15 @@ class FrameworkRuntime private constructor(
                 serverFactory = serverFactory
             )
 
+            val emulatorManager = AndroidEmulatorManager(
+                headless = config.emulatorHeadless
+            )
+
             val driverManager = createDriverManager(
                 config = config,
                 devices = selectedDevices,
-                serverManager = serverManager
+                serverManager = serverManager,
+                emulatorManager = emulatorManager
             )
 
             return FrameworkRuntime(
@@ -238,7 +245,9 @@ class FrameworkRuntime private constructor(
                 devices = selectedDevices,
                 devicePool = devicePool,
                 serverManager = serverManager,
-                driverManager = driverManager
+                driverManager = driverManager,
+                emulatorManager = emulatorManager,
+                simulatorManager = IOSSimulatorManager()
             )
         }
 
@@ -306,13 +315,15 @@ class FrameworkRuntime private constructor(
         private fun createDriverManager(
             config: FrameworkConfig,
             devices: List<Device>,
-            serverManager: AppiumServerManager
+            serverManager: AppiumServerManager,
+            emulatorManager: AndroidEmulatorManager
         ): DriverManager {
             return when {
                 devices.all(Device::isAndroid) -> {
                     createAndroidDriverManager(
                         config = config,
-                        serverManager = serverManager
+                        serverManager = serverManager,
+                        emulatorManager = emulatorManager
                     )
                 }
 
@@ -332,7 +343,8 @@ class FrameworkRuntime private constructor(
 
         private fun createAndroidDriverManager(
             config: FrameworkConfig,
-            serverManager: AppiumServerManager
+            serverManager: AppiumServerManager,
+            emulatorManager: AndroidEmulatorManager
         ): DriverManager {
             val optionsFactory = AndroidOptionsFactory(
                 appPath = config.requireAndroidAppPath(),
@@ -341,7 +353,8 @@ class FrameworkRuntime private constructor(
 
             val driverFactory = AndroidDriverFactory(
                 optionsFactory = optionsFactory,
-                serverManager = serverManager
+                serverManager = serverManager,
+                emulatorManager = emulatorManager
             )
 
             return DriverManager.forAndroid(driverFactory)
