@@ -7,8 +7,6 @@ data class CommandResult(
     val isSuccessful: Boolean
         get() = exitCode == SUCCESS_EXIT_CODE
 
-    // Negative codes are set by the executor itself:
-    // real exit codes are always 0..255.
     companion object {
         const val SUCCESS_EXIT_CODE = 0
         const val START_FAILURE_EXIT_CODE = -1

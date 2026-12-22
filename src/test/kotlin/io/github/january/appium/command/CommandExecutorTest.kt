@@ -25,8 +25,6 @@ import kotlin.time.measureTimedValue
  */
 class CommandExecutorTest {
 
-    // ---- Basic contract ----
-
     @Test
     fun `successful command returns exit code 0 and trimmed output`() {
         val result = CommandExecutor.execute("echo", "  hello  ")
@@ -51,18 +49,20 @@ class CommandExecutorTest {
         assertTrue("err" in result.output, result.output)
     }
 
+    /** A shell would run the second echo; ProcessBuilder must not. */
     @Test
     fun `arguments are passed as is, without a shell`() {
-        // A shell would run the second echo; ProcessBuilder must not.
         val result = CommandExecutor.execute("echo", "a b; echo injected")
 
         assertEquals("a b; echo injected", result.output)
     }
 
+    /**
+     * The pipe buffer on macOS is ~64 KB: without a reader thread
+     * the command would hang until the timeout.
+     */
     @Test
     fun `output larger than the pipe buffer does not block the process`() {
-        // ~64 KB pipe buffer on macOS: without a reader thread
-        // the command would hang until the timeout.
         val (result, elapsed) = measureTimedValue {
             CommandExecutor.execute(
                 "sh", "-c", "head -c 200000 /dev/zero | tr '\\0' a",
@@ -114,12 +114,12 @@ class CommandExecutorTest {
         assertTrue(flagKept, "interrupt flag was lost")
     }
 
-    // ---- Review remarks: these describe the expected behaviour ----
-
-    /** Remark 1: waiting for output must not outlive the timeout. */
+    /**
+     * sh exits at once, but `sleep 4` inherits stdout and keeps it open:
+     * waiting for the output must still stay within the timeout.
+     */
     @Test
     fun `timeout also bounds waiting for output of background children`() {
-        // sh exits at once, but `sleep 4` inherits stdout and keeps it open.
         val (result, elapsed) = measureTimedValue {
             CommandExecutor.execute(
                 "sh", "-c", "sleep 4 & echo started",
@@ -131,14 +131,16 @@ class CommandExecutorTest {
         assertTrue(elapsed < 3.seconds, "execute waited $elapsed for a 1s timeout")
     }
 
-    /** Remark 2: on timeout, child processes must be stopped too. */
+    /**
+     * On timeout, child processes are stopped too. The child does not
+     * hold stdout, so only the kill behaviour is tested.
+     */
     @Test
     fun `timeout stops child processes, not only the command itself`(
         @TempDir dir: Path
     ) {
         val pidFile = dir.resolve("child.pid")
 
-        // The child does not hold stdout, so only the kill behaviour is tested.
         CommandExecutor.execute(
             "sh", "-c", "sleep 30 >/dev/null 2>&1 & echo \$! > $pidFile; wait",
             timeout = 1.seconds
@@ -160,7 +162,7 @@ class CommandExecutorTest {
         }
     }
 
-    /** Remark 4: a timeout must be visible in the log on the default level. */
+    /** A timeout is visible in the log on the default info level. */
     @Test
     fun `timeout is logged as a warning`() {
         val events = CopyOnWriteArrayList<LogEvent>()

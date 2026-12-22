@@ -10,21 +10,31 @@ import java.util.concurrent.TimeUnit.MILLISECONDS
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-object CommandExecutor {
+/**
+ * The real [CommandRunner]: starts operating system processes.
+ */
+object CommandExecutor : CommandRunner {
 
-    // How long to wait for a stopped process to exit,
-    // and for the rest of the output once the process is gone.
     private val GRACE = 2.seconds
 
-    fun execute(
+    /**
+     * Output is read in a separate thread while the command runs:
+     * a full pipe buffer (~64 KB) would block it. After the command
+     * exits, the rest of the output is awaited for at most 2 s,
+     * because a background child can keep the stream open.
+     *
+     * On timeout the command and its children are stopped and a warning
+     * is logged. Commands are logged on debug: readiness checks poll adb
+     * every second and would flood info.
+     */
+    override fun execute(
         vararg command: String,
-        timeout: Duration = 30.seconds
+        timeout: Duration
     ): CommandResult {
         var process: Process? = null
 
         val commandLine = command.joinToString(" ")
 
-        // debug: readiness checks poll adb every second and would flood info.
         logger.debug { "Run: $commandLine" }
 
         return try {
@@ -32,9 +42,6 @@ object CommandExecutor {
                 .redirectErrorStream(true)
                 .start()
 
-            // Read in parallel: a full pipe buffer (~64 KB) would block the
-            // process. StringWriter is thread-safe and keeps what was read
-            // so far, even if the stream never reaches its end.
             val output = StringWriter()
 
             val outputThread = Thread.startVirtualThread {
@@ -72,8 +79,6 @@ object CommandExecutor {
                 )
             }
 
-            // Bounded: a background child that inherited stdout keeps
-            // the stream open after the command itself has exited.
             outputThread.join(GRACE.inWholeMilliseconds)
 
             CommandResult(
@@ -100,7 +105,8 @@ object CommandExecutor {
         }
     }
 
-    fun startInBackground(vararg command: String): Process {
+    /** The output goes straight to the console of the test run. */
+    override fun startInBackground(vararg command: String): Process {
         logger.info { "Start in background: ${command.joinToString(" ")}" }
 
         return ProcessBuilder(*command)
@@ -125,7 +131,10 @@ object CommandExecutor {
         }
     }
 
-    // Collected before anything is killed, while the parent links still exist.
+    /**
+     * The process and all its descendants. Collected before anything is
+     * killed, while the parent links still exist.
+     */
     private fun processTree(process: Process): List<ProcessHandle> {
         return process.descendants().toList() + process.toHandle()
     }
