@@ -38,30 +38,50 @@ dependencies {
     implementation("org.apache.logging.log4j:log4j-core:2.24.3")
     implementation("org.apache.logging.log4j:log4j-slf4j2-impl:2.24.3")
 
-    // Tests
+    // Unit tests
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine")
-    testRuntimeOnly("org.junit.platform:junit-platform-suite-engine")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
 }
 
+// src/test: unit tests of the framework itself, no device needed.
 tasks.test {
     useJUnitPlatform()
 
-    // Results depend on devices and the app build, not only on sources:
-    // never let Gradle skip a run as UP-TO-DATE.
-    outputs.upToDateWhen { false }
-
-    // src/test holds unit tests of the framework itself: they need no
-    // device, so the mobile extension must not attach to them.
-    // Projects that use the framework keep autodetection on.
+    // The mobile extension must not attach to unit tests.
     systemProperty("junit.jupiter.extensions.autodetection.enabled", "false")
+}
 
-    // Device hiccups make mobile tests flaky: rerun failures,
-    // a test that passes on retry counts as passed.
-    retry {
-        maxRetries.set(2)
-        failOnPassedAfterRetry.set(false)
+// src/mobileTest: tests that run on devices. Run with ./gradlew mobileTest;
+// ./gradlew build does not run them, they need devices and an app build.
+testing {
+    suites {
+        register<JvmTestSuite>("mobileTest") {
+            useJUnitJupiter("5.13.4")
+
+            dependencies {
+                // @Suite classes with @BeforeSuite / @AfterSuite.
+                runtimeOnly("org.junit.platform:junit-platform-suite-engine")
+            }
+
+            targets.all {
+                testTask.configure {
+                    // Results depend on devices and the app build, not only on sources:
+                    // never let Gradle skip a run as UP-TO-DATE.
+                    outputs.upToDateWhen { false }
+
+                    // Device hiccups make mobile tests flaky: rerun failures,
+                    // a test that passes on retry counts as passed.
+                    retry {
+                        maxRetries.set(2)
+                        failOnPassedAfterRetry.set(false)
+                    }
+                }
+            }
+        }
     }
 }
+
+// Mobile tests use the framework's dependencies: Appium, Selenium, Allure.
+configurations["mobileTestImplementation"].extendsFrom(configurations.implementation.get())

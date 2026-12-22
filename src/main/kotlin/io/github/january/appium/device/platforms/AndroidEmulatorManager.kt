@@ -1,12 +1,12 @@
 package io.github.january.appium.device.platforms
 
 import io.github.january.appium.command.CommandExecutor
-import io.github.january.appium.device.data.AdbDeviceState
-import io.github.january.appium.device.data.AdbDeviceState.ABSENT
-import io.github.january.appium.device.data.AdbDeviceState.OFFLINE
-import io.github.january.appium.device.data.AdbDeviceState.ONLINE
-import io.github.january.appium.device.data.AdbDeviceState.UNAUTHORIZED
-import io.github.january.appium.device.data.AdbDeviceState.UNKNOWN
+import io.github.january.appium.device.platforms.AndroidEmulatorManager.AdbDeviceState.ABSENT
+import io.github.january.appium.device.platforms.AndroidEmulatorManager.AdbDeviceState.OFFLINE
+import io.github.january.appium.device.platforms.AndroidEmulatorManager.AdbDeviceState.ONLINE
+import io.github.january.appium.device.platforms.AndroidEmulatorManager.AdbDeviceState.UNAUTHORIZED
+import io.github.january.appium.device.platforms.AndroidEmulatorManager.AdbDeviceState.UNKNOWN
+import io.github.january.appium.device.data.AndroidDevice
 import io.github.january.appium.device.data.Device
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.async
@@ -25,9 +25,9 @@ object AndroidEmulatorManager {
     fun bootEmulators(
         devices: List<Device>
     ) = runBlocking {
-        val androidEmulators = devices.filter { device ->
-            device.isAndroid && device.isEmulator
-        }
+        val androidEmulators = devices
+            .filterIsInstance<AndroidDevice>()
+            .filter(Device::isEmulator)
 
         if (androidEmulators.isEmpty()) {
             return@runBlocking
@@ -107,7 +107,7 @@ object AndroidEmulatorManager {
     }
 
     private suspend fun startAndPrepareEmulator(
-        device: Device
+        device: AndroidDevice
     ) {
         check(getAdbDeviceState(device.udid) == ABSENT) {
             "Android emulator '${device.id}' is still visible in ADB " +
@@ -179,7 +179,7 @@ object AndroidEmulatorManager {
     }
 
     private fun startEmulator(
-        device: Device
+        device: AndroidDevice
     ) {
         val avdName = device.deviceName
 
@@ -598,4 +598,13 @@ object AndroidEmulatorManager {
     private val SHUTDOWN_POLL_INTERVAL = 500.milliseconds
     private val EMULATOR_KILL_COMMAND_TIMEOUT = 15.seconds
     private val ADB_START_TIMEOUT = 30.seconds
+
+    /** State of a device in `adb devices`; ABSENT when it is not listed. */
+    private enum class AdbDeviceState {
+        ABSENT,
+        ONLINE,
+        OFFLINE,
+        UNAUTHORIZED,
+        UNKNOWN
+    }
 }

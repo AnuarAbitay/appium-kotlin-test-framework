@@ -2,7 +2,9 @@ package io.github.january.appium.driver
 
 import io.appium.java_client.AppiumDriver
 import io.github.january.appium.config.AppLanguage
+import io.github.january.appium.device.data.AndroidDevice
 import io.github.january.appium.device.data.Device
+import io.github.january.appium.device.data.IOSDevice
 import io.github.january.appium.driver.factory.AndroidDriverFactory
 import io.github.january.appium.driver.factory.IOSDriverFactory
 import java.util.concurrent.ConcurrentHashMap
@@ -171,11 +173,12 @@ class DriverManager private constructor(
             androidDriverFactory: AndroidDriverFactory
         ): DriverManager {
             return DriverManager(
-                platformName = "Android",
+                platformName = AndroidDevice.PLATFORM_NAME,
                 supportsDevice = Device::isAndroid,
+                // createDriverForDevice checks supportsDevice first.
                 driverFactory = { device, appLanguage ->
                     androidDriverFactory
-                        .createDriverForDevice(device, appLanguage)
+                        .createDriverForDevice(device as AndroidDevice, appLanguage)
                 }
             )
         }
@@ -184,11 +187,12 @@ class DriverManager private constructor(
             iosDriverFactory: IOSDriverFactory
         ): DriverManager {
             return DriverManager(
-                platformName = "iOS",
+                platformName = IOSDevice.PLATFORM_NAME,
                 supportsDevice = Device::isIos,
+                // createDriverForDevice checks supportsDevice first.
                 driverFactory = { device, appLanguage ->
                     iosDriverFactory
-                        .createDriverForDevice(device, appLanguage)
+                        .createDriverForDevice(device as IOSDevice, appLanguage)
                 }
             )
         }

@@ -2,7 +2,7 @@ package io.github.january.appium.driver.factory
 
 import io.appium.java_client.android.AndroidDriver
 import io.github.january.appium.config.AppLanguage
-import io.github.january.appium.device.data.Device
+import io.github.january.appium.device.data.AndroidDevice
 import io.github.january.appium.device.platforms.AndroidEmulatorManager
 import io.github.january.appium.driver.options.AndroidOptionsFactory
 import io.github.january.appium.server.AppiumServerManager
@@ -13,13 +13,9 @@ class AndroidDriverFactory(
 ) {
 
     fun createDriverForDevice(
-        device: Device,
+        device: AndroidDevice,
         appLanguage: AppLanguage
     ): AndroidDriver {
-        require(device.isAndroid) {
-            "Device '${device.id}' is not an Android device"
-        }
-
         check(serverManager.isServerRunningForDevice(device)) {
             "Appium server for Android device '${device.id}' " +
                     "is not running"
@@ -66,7 +62,7 @@ class AndroidDriverFactory(
      * each other down. A small per-emulator delay (0, 150, 300 ms...)
      * spreads the installs.
      */
-    private fun staggerSessionStart(device: Device) {
+    private fun staggerSessionStart(device: AndroidDevice) {
         val avdPort = device.avdPort
             ?: return
 

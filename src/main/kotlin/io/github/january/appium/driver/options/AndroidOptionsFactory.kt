@@ -2,7 +2,7 @@ package io.github.january.appium.driver.options
 
 import io.appium.java_client.android.options.UiAutomator2Options
 import io.github.january.appium.config.AppLanguage
-import io.github.january.appium.device.data.Device
+import io.github.january.appium.device.data.AndroidDevice
 import java.io.File
 import java.time.Duration
 
@@ -24,29 +24,9 @@ class AndroidOptionsFactory(
     }
 
     fun create(
-        device: Device,
+        device: AndroidDevice,
         appLanguage: AppLanguage
     ): UiAutomator2Options {
-        require(device.isAndroid) {
-            "Device '${device.id}' is not an Android device"
-        }
-
-        val appPackage = requireNotNull(device.appPackage) {
-            "appPackage is required for Android device '${device.id}'"
-        }
-
-        val appActivity = requireNotNull(device.appActivity) {
-            "appActivity is required for Android device '${device.id}'"
-        }
-
-        val systemPort = requireNotNull(device.systemPort) {
-            "systemPort is required for Android device '${device.id}'"
-        }
-
-        val chromedriverPort = requireNotNull(device.chromedriverPort) {
-            "chromedriverPort is required for Android device '${device.id}'"
-        }
-
         return UiAutomator2Options()
             .setPlatformName(device.platformName)
             .setPlatformVersion(device.platformVersion)
@@ -56,10 +36,10 @@ class AndroidOptionsFactory(
 
             // Application: wait until the launch activity is really shown.
             .setApp(appFile.path)
-            .setAppPackage(appPackage)
-            .setAppActivity(appActivity)
-            .setAppWaitPackage(appPackage)
-            .setAppWaitActivity(appActivity)
+            .setAppPackage(device.appPackage)
+            .setAppActivity(device.appActivity)
+            .setAppWaitPackage(device.appPackage)
+            .setAppWaitActivity(device.appActivity)
             .setAppWaitForLaunch(true)
             .setAppWaitDuration(APP_WAIT_TIMEOUT)
 
@@ -94,8 +74,8 @@ class AndroidOptionsFactory(
             .setNewCommandTimeout(NEW_COMMAND_TIMEOUT)
 
             // Parallel runs: each device needs its own helper ports.
-            .setSystemPort(systemPort)
-            .setChromedriverPort(chromedriverPort)
+            .setSystemPort(device.systemPort)
+            .setChromedriverPort(device.chromedriverPort)
 
             .apply {
                 // Hides the on-screen keyboard right after typing,

@@ -2,7 +2,7 @@ package io.github.january.appium.driver.factory
 
 import io.appium.java_client.ios.IOSDriver
 import io.github.january.appium.config.AppLanguage
-import io.github.january.appium.device.data.Device
+import io.github.january.appium.device.data.IOSDevice
 import io.github.january.appium.driver.options.IOSOptionsFactory
 import io.github.january.appium.server.AppiumServerManager
 
@@ -12,13 +12,9 @@ class IOSDriverFactory(
 ) {
 
     fun createDriverForDevice(
-        device: Device,
+        device: IOSDevice,
         appLanguage: AppLanguage
     ): IOSDriver {
-        require(device.isIos) {
-            "Device '${device.id}' is not an iOS device"
-        }
-
         check(serverManager.isServerRunningForDevice(device)) {
             "Appium server for iOS device '${device.id}' is not running"
         }

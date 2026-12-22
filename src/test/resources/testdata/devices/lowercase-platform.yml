@@ -1,0 +1,10 @@
+devices:
+  - id: "ios-simulator-1"
+    deviceName: "iPhone 16 Pro"
+    platformName: "ios"
+    platformVersion: "18.0"
+    isEmulator: true
+    udid: "SIMULATOR_UDID"
+    serverPort: 4724
+    wdaLocalPort: 8100
+    bundleId: "com.example.app"

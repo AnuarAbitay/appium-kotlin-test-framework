@@ -1,0 +1,12 @@
+devices:
+  - id: "ios-1"
+    deviceName: "iPhone 16 Pro"
+    platformName: "iOS"
+    platformVersion: "18.0"
+    isEmulator: true
+    udid: "SIMULATOR_UDID"
+    serverPort: 4724
+    wdaLocalPort: 8100
+    bundleId: "com.example.app"
+    # Removed key: the driver now follows from platformName.
+    automationName: "XCUITest"

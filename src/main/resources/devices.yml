@@ -1,3 +1,5 @@
+# platformName picks the device type: Android or iOS (exact spelling).
+# The Appium driver follows from it: UiAutomator2 or XCUITest.
 # Every parallel device must have unique Appium and driver ports.
 devices:
   - id: "android-emulator-1"
@@ -12,7 +14,6 @@ devices:
     chromedriverPort: 9515
     appPackage: "com.example.app"
     appActivity: "com.example.app.MainActivity"
-    automationName: "UiAutomator2"
 
   - id: "ios-simulator-1"
     deviceName: "iPhone 16 Pro"
@@ -23,4 +24,3 @@ devices:
     serverPort: 4724
     wdaLocalPort: 8100
     bundleId: "com.example.app"
-    automationName: "XCUITest"

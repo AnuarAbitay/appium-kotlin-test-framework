@@ -2,7 +2,7 @@ package io.github.january.appium.driver.options
 
 import io.appium.java_client.ios.options.XCUITestOptions
 import io.github.january.appium.config.AppLanguage
-import io.github.january.appium.device.data.Device
+import io.github.january.appium.device.data.IOSDevice
 import java.io.File
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
@@ -22,26 +22,10 @@ class IOSOptionsFactory(
         ConcurrentHashMap.newKeySet()
 
     fun create(
-        device: Device,
+        device: IOSDevice,
         appLanguage: AppLanguage
     ): XCUITestOptions {
-        require(device.isIos) {
-            "Device '${device.id}' is not an iOS device"
-        }
-
         val app = resolveApplication(device)
-
-        val bundleId = requireNotNull(device.bundleId) {
-            "bundleId is required for iOS device '${device.id}'"
-        }.also { value ->
-            require(value.isNotBlank()) {
-                "bundleId must not be blank for iOS device '${device.id}'"
-            }
-        }
-
-        val wdaLocalPort = requireNotNull(device.wdaLocalPort) {
-            "wdaLocalPort is required for iOS device '${device.id}'"
-        }
 
         val options = XCUITestOptions()
             .setPlatformName(device.platformName)
@@ -51,12 +35,12 @@ class IOSOptionsFactory(
             .setUdid(device.udid)
 
             .setApp(app.absolutePath)
-            .setBundleId(bundleId)
+            .setBundleId(device.bundleId)
 
             .setLanguage(appLanguage.language)
             .setLocale(appLanguage.iosLocale)
 
-            .setWdaLocalPort(wdaLocalPort)
+            .setWdaLocalPort(device.wdaLocalPort)
             // Parallel xcodebuild runs clash on a shared WDA build folder.
             .setDerivedDataPath(wdaDerivedDataPath(device))
             .setWdaStartupRetries(WDA_STARTUP_RETRIES)
@@ -83,7 +67,7 @@ class IOSOptionsFactory(
     }
 
     /** Call after a session started, so later sessions reuse the WDA build. */
-    fun markWdaBuilt(device: Device) {
+    fun markWdaBuilt(device: IOSDevice) {
         if (!device.isEmulator) {
             devicesWithBuiltWda += device.id
         }
@@ -91,7 +75,7 @@ class IOSOptionsFactory(
 
     private fun applySimulatorOptions(
         options: XCUITestOptions,
-        device: Device
+        device: IOSDevice
     ) {
         options
             .setReduceMotion(true)
@@ -122,7 +106,7 @@ class IOSOptionsFactory(
 
     private fun applyRealDeviceOptions(
         options: XCUITestOptions,
-        device: Device
+        device: IOSDevice
     ) {
         options
             // Reinstall the app for a clean state, as on simulators.
@@ -137,14 +121,14 @@ class IOSOptionsFactory(
         }
     }
 
-    private fun wdaDerivedDataPath(device: Device): String {
+    private fun wdaDerivedDataPath(device: IOSDevice): String {
         return File(
             System.getProperty("user.home"),
             "Library/Developer/Xcode/DerivedData/AppiumWDA/${device.udid}"
         ).path
     }
 
-    private fun resolveApplication(device: Device): File {
+    private fun resolveApplication(device: IOSDevice): File {
         val configuredPath = if (device.isEmulator) {
             simulatorAppPath
         } else {

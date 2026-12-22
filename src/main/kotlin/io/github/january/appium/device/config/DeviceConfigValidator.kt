@@ -1,7 +1,9 @@
 package io.github.january.appium.device.config
 
+import io.github.january.appium.device.data.AndroidDevice
 import io.github.january.appium.device.data.Device
 import io.github.january.appium.device.data.DeviceConfig
+import io.github.january.appium.device.data.IOSDevice
 
 object DeviceConfigValidator {
 
@@ -25,20 +27,12 @@ object DeviceConfigValidator {
             "Device id must not be blank"
         }
 
-        require(device.platformName.isNotBlank()) {
-            "platformName must not be blank for device '${device.id}'"
-        }
-
         require(device.platformVersion.isNotBlank()) {
             "platformVersion must not be blank for device '${device.id}'"
         }
 
         require(device.deviceName.isNotBlank()) {
             "deviceName must not be blank for device '${device.id}'"
-        }
-
-        require(device.automationName.isNotBlank()) {
-            "automationName must not be blank for device '${device.id}'"
         }
 
         require(device.udid.isNotBlank()) {
@@ -51,63 +45,31 @@ object DeviceConfigValidator {
             port = device.serverPort
         )
 
-        require(device.isAndroid || device.isIos) {
-            "Unsupported platformName='${device.platformName}' " +
-                    "for device '${device.id}'. " +
-                    "Supported platforms: Android, iOS"
-        }
-
-        when {
-            device.isAndroid -> validateAndroidDevice(device)
-            device.isIos -> validateIosDevice(device)
+        when (device) {
+            is AndroidDevice -> validateAndroidDevice(device)
+            is IOSDevice -> validateIosDevice(device)
         }
     }
 
-    private fun validateAndroidDevice(device: Device) {
-        require(
-            device.automationName.equals(
-                "UiAutomator2",
-                ignoreCase = true
-            )
-        ) {
-            "Android device '${device.id}' must use " +
-                    "automationName='UiAutomator2'"
+    private fun validateAndroidDevice(device: AndroidDevice) {
+        validatePort(
+            deviceId = device.id,
+            fieldName = "systemPort",
+            port = device.systemPort
+        )
+
+        validatePort(
+            deviceId = device.id,
+            fieldName = "chromedriverPort",
+            port = device.chromedriverPort
+        )
+
+        require(device.appPackage.isNotBlank()) {
+            "appPackage must not be blank for Android device '${device.id}'"
         }
 
-        requireNotNull(device.systemPort) {
-            "systemPort is required for Android device '${device.id}'"
-        }.also { port ->
-            validatePort(
-                deviceId = device.id,
-                fieldName = "systemPort",
-                port = port
-            )
-        }
-
-        requireNotNull(device.chromedriverPort) {
-            "chromedriverPort is required for Android device '${device.id}'"
-        }.also { port ->
-            validatePort(
-                deviceId = device.id,
-                fieldName = "chromedriverPort",
-                port = port
-            )
-        }
-
-        require(!device.appPackage.isNullOrBlank()) {
-            "appPackage is required for Android device '${device.id}'"
-        }
-
-        require(!device.appActivity.isNullOrBlank()) {
-            "appActivity is required for Android device '${device.id}'"
-        }
-
-        require(device.wdaLocalPort == null) {
-            "wdaLocalPort must not be configured for Android device '${device.id}'"
-        }
-
-        require(device.bundleId == null) {
-            "bundleId must not be configured for Android device '${device.id}'"
+        require(device.appActivity.isNotBlank()) {
+            "appActivity must not be blank for Android device '${device.id}'"
         }
 
         if (device.isEmulator) {
@@ -119,7 +81,7 @@ object DeviceConfigValidator {
         }
     }
 
-    private fun validateAndroidEmulator(device: Device) {
+    private fun validateAndroidEmulator(device: AndroidDevice) {
         val avdPort = requireNotNull(device.avdPort) {
             "avdPort is required for Android emulator '${device.id}'"
         }
@@ -148,49 +110,15 @@ object DeviceConfigValidator {
         }
     }
 
-    private fun validateIosDevice(device: Device) {
-        require(
-            device.automationName.equals(
-                "XCUITest",
-                ignoreCase = true
-            )
-        ) {
-            "iOS device '${device.id}' must use " +
-                    "automationName='XCUITest'"
-        }
+    private fun validateIosDevice(device: IOSDevice) {
+        validatePort(
+            deviceId = device.id,
+            fieldName = "wdaLocalPort",
+            port = device.wdaLocalPort
+        )
 
-        requireNotNull(device.wdaLocalPort) {
-            "wdaLocalPort is required for iOS device '${device.id}'"
-        }.also { port ->
-            validatePort(
-                deviceId = device.id,
-                fieldName = "wdaLocalPort",
-                port = port
-            )
-        }
-
-        require(!device.bundleId.isNullOrBlank()) {
-            "bundleId is required for iOS device '${device.id}'"
-        }
-
-        require(device.avdPort == null) {
-            "avdPort must not be configured for iOS device '${device.id}'"
-        }
-
-        require(device.systemPort == null) {
-            "systemPort must not be configured for iOS device '${device.id}'"
-        }
-
-        require(device.chromedriverPort == null) {
-            "chromedriverPort must not be configured for iOS device '${device.id}'"
-        }
-
-        require(device.appPackage == null) {
-            "appPackage must not be configured for iOS device '${device.id}'"
-        }
-
-        require(device.appActivity == null) {
-            "appActivity must not be configured for iOS device '${device.id}'"
+        require(device.bundleId.isNotBlank()) {
+            "bundleId must not be blank for iOS device '${device.id}'"
         }
     }
 
@@ -237,52 +165,20 @@ object DeviceConfigValidator {
                     )
                 )
 
-                device.systemPort?.let { port ->
-                    add(
-                        PortUsage(
-                            port = port,
-                            deviceId = device.id,
-                            fieldName = "systemPort"
-                        )
-                    )
-                }
+                when (device) {
+                    is AndroidDevice -> {
+                        add(PortUsage(device.systemPort, device.id, "systemPort"))
+                        add(PortUsage(device.chromedriverPort, device.id, "chromedriverPort"))
 
-                device.chromedriverPort?.let { port ->
-                    add(
-                        PortUsage(
-                            port = port,
-                            deviceId = device.id,
-                            fieldName = "chromedriverPort"
-                        )
-                    )
-                }
+                        device.avdPort?.let { port ->
+                            add(PortUsage(port, device.id, "avdPort"))
+                            add(PortUsage(port + 1, device.id, "adbPort"))
+                        }
+                    }
 
-                device.wdaLocalPort?.let { port ->
-                    add(
-                        PortUsage(
-                            port = port,
-                            deviceId = device.id,
-                            fieldName = "wdaLocalPort"
-                        )
-                    )
-                }
-
-                device.avdPort?.let { port ->
-                    add(
-                        PortUsage(
-                            port = port,
-                            deviceId = device.id,
-                            fieldName = "avdPort"
-                        )
-                    )
-
-                    add(
-                        PortUsage(
-                            port = port + 1,
-                            deviceId = device.id,
-                            fieldName = "adbPort"
-                        )
-                    )
+                    is IOSDevice -> {
+                        add(PortUsage(device.wdaLocalPort, device.id, "wdaLocalPort"))
+                    }
                 }
             }
         }
