@@ -1,11 +1,11 @@
 package io.github.january.appium.device.pool
 
 import io.github.january.appium.device.data.Device
-import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration
 
 class DevicePool {
 
@@ -32,20 +32,23 @@ class DevicePool {
         }
     }
 
-    fun acquire(timeout: Duration = Duration.ofMinutes(5)): Device {
+    fun acquire(timeout: Duration): Device {
         check(initialized.get()) {
             "DevicePool has not been initialized"
         }
 
-        require(!timeout.isNegative) {
+        require(!timeout.isNegative()) {
             "Device acquire timeout must not be negative"
         }
 
         val device = availableDevices.poll(
-            timeout.toMillis(),
+            timeout.inWholeMilliseconds,
             TimeUnit.MILLISECONDS
         ) ?: error(
-            "No available device after waiting for $timeout"
+            "No free device after $timeout: all ${registeredDevices.size} device(s) are busy " +
+                    "(${acquiredDeviceIds.sorted().joinToString()}). " +
+                    "Either tests run in more threads than there are devices, " +
+                    "or a test holds its device longer than DEVICE_WAIT_TIMEOUT."
         )
 
         check(acquiredDeviceIds.add(device.id)) {
@@ -77,18 +80,6 @@ class DevicePool {
             "Failed to return device '${device.id}' to DevicePool"
         }
     }
-
-    fun availableCount(): Int =
-        availableDevices.size
-
-    fun acquiredCount(): Int =
-        acquiredDeviceIds.size
-
-    fun registeredCount(): Int =
-        registeredDevices.size
-
-    fun isInitialized(): Boolean =
-        initialized.get()
 
     fun clear() {
         availableDevices.clear()

@@ -33,7 +33,7 @@ class MobileTestExtension :
 
         val appLanguage = sessionAppLanguage(testParameters, runtime.config)
 
-        val device = runtime.devicePool.acquire()
+        val device = runtime.devicePool.acquire(runtime.config.deviceWaitTimeout)
 
         logger.info { "Test '${context.displayName}' runs on '${device.id}'" }
 

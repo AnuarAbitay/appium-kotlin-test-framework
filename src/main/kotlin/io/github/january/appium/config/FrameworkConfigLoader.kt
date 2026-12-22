@@ -1,6 +1,7 @@
 package io.github.january.appium.config
 
 import java.util.Properties
+import kotlin.time.Duration
 
 object FrameworkConfigLoader {
 
@@ -33,7 +34,11 @@ object FrameworkConfigLoader {
             ocrEnabled = getFlag(
                 propertyName = OCR_ENABLED_PROPERTY,
                 environmentName = OCR_ENABLED_ENV
-            )
+            ),
+            deviceWaitTimeout = getDuration(
+                propertyName = DEVICE_WAIT_TIMEOUT_PROPERTY,
+                environmentName = DEVICE_WAIT_TIMEOUT_ENV
+            ) ?: FrameworkConfig.DEFAULT_DEVICE_WAIT_TIMEOUT
         )
     }
 
@@ -86,6 +91,24 @@ object FrameworkConfigLoader {
         ) {
             "Language must be one of ${AppLanguage.entries.joinToString()}, " +
                     "but was '$value'. " +
+                    "Check system property '$propertyName', " +
+                    "environment variable '$environmentName' " +
+                    "and property '$environmentName' in $CONFIG_FILE"
+        }
+    }
+
+    /** Accepts Kotlin duration text: `15m`, `1h 30m`, `90s`. */
+    private fun getDuration(
+        propertyName: String,
+        environmentName: String
+    ): Duration? {
+        val value = getValue(
+            propertyName = propertyName,
+            environmentName = environmentName
+        ) ?: return null
+
+        return requireNotNull(Duration.parseOrNull(value)) {
+            "Duration must look like 15m, 1h 30m or 90s, but was '$value'. " +
                     "Check system property '$propertyName', " +
                     "environment variable '$environmentName' " +
                     "and property '$environmentName' in $CONFIG_FILE"
@@ -165,4 +188,11 @@ object FrameworkConfigLoader {
         "framework.ocr.enabled"
 
     private const val OCR_ENABLED_ENV =
-        "OCR_ENABLED"}
+        "OCR_ENABLED"
+
+    private const val DEVICE_WAIT_TIMEOUT_PROPERTY =
+        "framework.device.wait.timeout"
+
+    private const val DEVICE_WAIT_TIMEOUT_ENV =
+        "DEVICE_WAIT_TIMEOUT"
+}

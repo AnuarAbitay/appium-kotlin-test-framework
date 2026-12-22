@@ -1,5 +1,8 @@
 package io.github.january.appium.config
 
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+
 data class FrameworkConfig(
     val appiumJsPath: String,
 
@@ -11,12 +14,19 @@ data class FrameworkConfig(
     val language: AppLanguage = AppLanguage.DEFAULT,
 
     // Needs the Appium OCR plugin: `appium plugin install ocr`.
-    val ocrEnabled: Boolean = false
+    val ocrEnabled: Boolean = false,
+
+    // How long a test waits for a free device before it fails.
+    val deviceWaitTimeout: Duration = DEFAULT_DEVICE_WAIT_TIMEOUT
 ) {
 
     init {
         require(appiumJsPath.isNotBlank()) {
             "Appium main.js path must not be blank"
+        }
+
+        require(deviceWaitTimeout.isPositive()) {
+            "Device wait timeout must be positive, but was $deviceWaitTimeout"
         }
     }
 
@@ -42,5 +52,9 @@ data class FrameworkConfig(
         ) {
             "iOS real device application path is not configured"
         }
+    }
+
+    companion object {
+        val DEFAULT_DEVICE_WAIT_TIMEOUT: Duration = 15.minutes
     }
 }

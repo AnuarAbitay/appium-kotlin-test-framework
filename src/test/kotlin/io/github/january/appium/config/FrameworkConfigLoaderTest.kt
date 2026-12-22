@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Reads src/test/resources/config.properties: it holds a Cyrillic
@@ -19,7 +20,7 @@ class FrameworkConfigLoaderTest {
     fun noFrameworkVariablesInEnvironment() {
         listOf(
             "APPIUM_JS_PATH", "ANDROID_APP_PATH", "IOS_SIMULATOR_APP_PATH",
-            "IOS_REAL_DEVICE_APP_PATH", "FRAMEWORK_LANGUAGE", "OCR_ENABLED"
+            "IOS_REAL_DEVICE_APP_PATH", "FRAMEWORK_LANGUAGE", "OCR_ENABLED", "DEVICE_WAIT_TIMEOUT"
         ).forEach { name ->
             assumeTrue(System.getenv(name) == null, "$name is set in the environment")
         }
@@ -75,6 +76,28 @@ class FrameworkConfigLoaderTest {
         assertTrue("appium.js.path" in message, message)
         assertTrue("APPIUM_JS_PATH" in message, message)
         assertTrue("config.properties" in message, message)
+    }
+
+    @Test
+    fun `device wait timeout defaults to 15 minutes`() {
+        assertEquals(15.minutes, load().deviceWaitTimeout)
+    }
+
+    @Test
+    fun `device wait timeout is read in human form`() {
+        assertEquals(90.minutes, load("framework.device.wait.timeout" to "1h 30m").deviceWaitTimeout)
+    }
+
+    @Test
+    fun `unreadable device wait timeout names where it came from`() {
+        val error = assertThrows<IllegalArgumentException> {
+            load("framework.device.wait.timeout" to "soon")
+        }
+
+        val message = error.message.orEmpty()
+
+        assertTrue("'soon'" in message, message)
+        assertTrue("DEVICE_WAIT_TIMEOUT" in message, message)
     }
 
     @Test

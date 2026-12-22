@@ -3,6 +3,7 @@ package io.github.january.appium.config
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import kotlin.time.Duration
 
 class FrameworkConfigTest {
 
@@ -32,6 +33,13 @@ class FrameworkConfigTest {
         )
 
         assertEquals("/tmp/app.app", config.requireIosSimulatorAppPath())
+    }
+
+    @Test
+    fun `zero device wait timeout is rejected`() {
+        assertThrows<IllegalArgumentException> {
+            FrameworkConfig(appiumJsPath = "/tmp/appium.js", deviceWaitTimeout = Duration.ZERO)
+        }
     }
 
     @Test
