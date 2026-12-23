@@ -41,6 +41,8 @@ dependencies {
     // Unit tests
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    // Runs small test classes inside a test to check the JUnit extension
+    testImplementation("org.junit.platform:junit-platform-testkit")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
 }

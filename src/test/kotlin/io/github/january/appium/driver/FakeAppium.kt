@@ -9,6 +9,7 @@ const val FAKE_SESSION_ERROR = "Could not find a connected Android device in 200
  * Writes a fake Appium for driver tests: a node script that answers
  * GET /status, records every other request in `<dir>/requests.log`
  * and fails the first N session starts when `<dir>/fail-sessions` holds N.
+ * Every session quit fails while `<dir>/fail-quit` exists.
  */
 fun writeFakeAppium(dir: File): File {
     val script = File(dir, "fake-appium.js")
@@ -43,6 +44,9 @@ fun writeFakeAppium(dir: File): File {
                 return send(500, { error: 'session not created', message: '$FAKE_SESSION_ERROR', stacktrace: '' });
               }
               return send(200, { sessionId: 'session-' + sessions, capabilities: requested(body) });
+            }
+            if (request.method === 'DELETE' && fs.existsSync(dir + '/fail-quit')) {
+              return send(500, { error: 'unknown error', message: 'quit failed', stacktrace: '' });
             }
             send(200, null);
           });

@@ -8,13 +8,16 @@ import io.github.january.appium.session.MobileSessionHolder
 import io.qameta.allure.Allure
 import org.openqa.selenium.OutputType
 import org.junit.jupiter.api.extension.AfterEachCallback
+import org.junit.jupiter.api.extension.AfterTestExecutionCallback
 import org.junit.jupiter.api.extension.BeforeEachCallback
 import org.junit.jupiter.api.extension.ExtensionContext
 import org.junit.jupiter.params.support.ParameterInfo
 import org.apache.logging.log4j.kotlin.logger
+import org.opentest4j.TestAbortedException
 
 class MobileTestExtension :
     BeforeEachCallback,
+    AfterTestExecutionCallback,
     AfterEachCallback {
 
     override fun beforeEach(context: ExtensionContext) {
@@ -75,35 +78,40 @@ class MobileTestExtension :
         }
     }
 
-    override fun afterEach(context: ExtensionContext) {
-        val runtime = FrameworkRuntimeHolder.get()
+    // Right after the test, before its own @AfterEach:
+    // the screen still shows where the test failed. A test skipped
+    // by an assumption did not fail: it gets no screenshot.
+    override fun afterTestExecution(context: ExtensionContext) {
+        if (context.executionException.filter { it !is TestAbortedException }.isPresent) {
+            context.getStore(NAMESPACE)
+                .get(SESSION_KEY, MobileSession::class.java)
+                ?.let(::attachScreenshot)
+        }
+    }
 
+    override fun afterEach(context: ExtensionContext) {
         val session = context.getStore(NAMESPACE)
             .remove(
                 SESSION_KEY,
                 MobileSession::class.java
             )
 
+        // No session: beforeEach failed and already reported why.
         if (session == null) {
             MobileSessionHolder.clear()
             return
         }
 
-        val failures = mutableListOf<Throwable>()
+        val runtime = FrameworkRuntimeHolder.get()
 
-        if (context.executionException.isPresent) {
-            attachScreenshot(session)
-        }
+        val failures = mutableListOf<Throwable>()
 
         try {
             runtime.driverManager
                 .quitDriverForDevice(session.device)
         } catch (exception: Exception) {
-            failures += IllegalStateException(
-                "Failed to quit driver for device " +
-                        "'${session.device.id}'",
-                exception
-            )
+            // DriverManager already names the device.
+            failures += exception
         }
 
         MobileSessionHolder.clear()
