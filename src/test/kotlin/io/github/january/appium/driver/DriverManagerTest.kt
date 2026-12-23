@@ -2,28 +2,27 @@ package io.github.january.appium.driver
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
-import io.github.january.appium.command.CommandExecutor
 import io.github.january.appium.config.AppLanguage
-import io.github.january.appium.device.data.AndroidDevice
-import io.github.january.appium.device.data.IOSDevice
 import io.github.january.appium.device.platforms.AndroidEmulatorManager
-import io.github.january.appium.device.platforms.FakeCommands
-import io.github.january.appium.device.platforms.failed
 import io.github.january.appium.driver.factory.AndroidDriverFactory
 import io.github.january.appium.driver.options.AndroidOptionsFactory
 import io.github.january.appium.server.AppiumServerFactory
 import io.github.january.appium.server.AppiumServerManager
+import io.github.january.appium.testing.FakeCommands
+import io.github.january.appium.testing.androidPhone
+import io.github.january.appium.testing.assumeNodeInstalled
+import io.github.january.appium.testing.failed
+import io.github.january.appium.testing.freePort
+import io.github.january.appium.testing.iosSimulator
+import io.github.january.appium.testing.writeFakeAppium
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
-import java.net.InetAddress
-import java.net.ServerSocket
 
 /**
  * Runs DriverManager with the real Android factory against a fake Appium,
@@ -43,18 +42,7 @@ class DriverManagerTest {
         servers.stopAllServers()
     }
 
-    private fun phone(id: String) = AndroidDevice(
-        id = id,
-        platformVersion = "15",
-        deviceName = "Pixel 9",
-        udid = "UDID-$id",
-        serverPort = freePort(),
-        isEmulator = false,
-        systemPort = 8200,
-        chromedriverPort = 9515,
-        appPackage = "com.example.app",
-        appActivity = ".MainActivity"
-    )
+    private fun phone(id: String) = androidPhone.copy(id = id, udid = "UDID-$id", serverPort = freePort())
 
     private fun manager(): DriverManager {
         val apk = File(dir, "app.apk").apply { writeText("apk") }
@@ -110,7 +98,7 @@ class DriverManagerTest {
 
     @Test
     fun `Android manager refuses an iPhone`() {
-        val iPhone = IOSDevice("ios-1", "18.0", "iPhone 16 Pro", "UDID-ios-1", 4724, true, 8100, "com.example.app")
+        val iPhone = iosSimulator
 
         val error = assertThrows<IllegalArgumentException> {
             manager().createDriverForDevice(iPhone, AppLanguage.EN)
@@ -136,14 +124,9 @@ class DriverManagerTest {
         }
     }
 
-    private fun freePort(): Int =
-        ServerSocket(0, 50, InetAddress.getLoopbackAddress()).use { it.localPort }
-
     companion object {
         @JvmStatic
         @BeforeAll
-        fun requireNode() {
-            assumeTrue(CommandExecutor.execute("node", "--version").isSuccessful, "node is not installed")
-        }
+        fun requireNode() = assumeNodeInstalled()
     }
 }

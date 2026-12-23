@@ -1,13 +1,13 @@
-package io.github.january.appium.device
+package io.github.january.appium.device.config
 
 import io.github.january.appium.config.FrameworkConfig
-import io.github.january.appium.device.config.DeviceConfigLoader
-import io.github.january.appium.device.config.DeviceConfigValidator
 import io.github.january.appium.device.data.AndroidDevice
 import io.github.january.appium.device.data.Device
 import io.github.january.appium.device.data.DeviceConfig
 import io.github.january.appium.device.data.IOSDevice
 import io.github.january.appium.runtime.FrameworkRuntime
+import io.github.january.appium.testing.androidEmulator
+import io.github.january.appium.testing.iosSimulator
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -103,8 +103,8 @@ class DeviceConfigTest {
 
     @Test
     fun `hidden adb port of an emulator counts as a used port`() {
-        val emulator = androidEmulator()
-        val other = iosSimulator().copy(wdaLocalPort = 5555)
+        val emulator = androidEmulator
+        val other = iosSimulator.copy(wdaLocalPort = 5555)
 
         val error = assertThrows<IllegalArgumentException> {
             validate(emulator, other)
@@ -116,7 +116,7 @@ class DeviceConfigTest {
     @Test
     fun `emulator udid must match its avd port`() {
         val error = assertThrows<IllegalArgumentException> {
-            validate(androidEmulator().copy(udid = "emulator-5556"))
+            validate(androidEmulator.copy(udid = "emulator-5556"))
         }
 
         assertTrue("requires udid='emulator-5554'" in error.message.orEmpty(), error.message)
@@ -124,7 +124,7 @@ class DeviceConfigTest {
 
     @Test
     fun `unknown device id lists configured ids with visible spaces`() {
-        val deviceConfig = DeviceConfig(listOf(androidEmulator().copy(id = " android-emulator-1")))
+        val deviceConfig = DeviceConfig(listOf(androidEmulator.copy(id = " android-emulator-1")))
 
         val error = assertThrows<IllegalStateException> {
             FrameworkRuntime.create(
@@ -139,7 +139,7 @@ class DeviceConfigTest {
 
     @Test
     fun `id used twice in devices yml is rejected when picked`() {
-        val deviceConfig = DeviceConfig(listOf(androidEmulator(), secondEmulator().copy(id = "android-emulator-1")))
+        val deviceConfig = DeviceConfig(listOf(androidEmulator, secondEmulator().copy(id = "android-emulator-1")))
 
         val error = assertThrows<IllegalArgumentException> {
             FrameworkRuntime.create(
@@ -167,7 +167,7 @@ class DeviceConfigTest {
     @Test
     fun `validator reports every problem at once`() {
         val error = assertThrows<IllegalArgumentException> {
-            validate(iosSimulator().copy(platformVersion = " ", bundleId = " "))
+            validate(iosSimulator.copy(platformVersion = " ", bundleId = " "))
         }
 
         val message = error.message.orEmpty()
@@ -186,7 +186,7 @@ class DeviceConfigTest {
     @Test
     fun `two devices on one Appium port are rejected`() {
         val error = assertThrows<IllegalArgumentException> {
-            validate(androidEmulator(), secondEmulator().copy(serverPort = 4723))
+            validate(androidEmulator, secondEmulator().copy(serverPort = 4723))
         }
 
         assertTrue("4723 is used by" in error.message.orEmpty(), error.message)
@@ -195,7 +195,7 @@ class DeviceConfigTest {
     @Test
     fun `two devices with one udid are rejected`() {
         val error = assertThrows<IllegalArgumentException> {
-            validate(iosSimulator(), iosSimulator().copy(id = "ios-simulator-2", serverPort = 4725, wdaLocalPort = 8101))
+            validate(iosSimulator, iosSimulator.copy(id = "ios-simulator-2", serverPort = 4725, wdaLocalPort = 8101))
         }
 
         assertTrue("Duplicate device UDIDs" in error.message.orEmpty(), error.message)
@@ -204,7 +204,7 @@ class DeviceConfigTest {
     @Test
     fun `odd avd port is rejected`() {
         val error = assertThrows<IllegalArgumentException> {
-            validate(androidEmulator().copy(avdPort = 5555, udid = "emulator-5555"))
+            validate(androidEmulator.copy(avdPort = 5555, udid = "emulator-5555"))
         }
 
         assertTrue("must be an even number" in error.message.orEmpty(), error.message)
@@ -213,7 +213,7 @@ class DeviceConfigTest {
     @Test
     fun `emulator without avd port is rejected`() {
         val error = assertThrows<IllegalArgumentException> {
-            validate(androidEmulator().copy(avdPort = null))
+            validate(androidEmulator.copy(avdPort = null))
         }
 
         assertTrue("avdPort is required" in error.message.orEmpty(), error.message)
@@ -222,7 +222,7 @@ class DeviceConfigTest {
     @Test
     fun `real Android phone with avd port is rejected`() {
         val error = assertThrows<IllegalArgumentException> {
-            validate(androidEmulator().copy(isEmulator = false, udid = "R58M12345"))
+            validate(androidEmulator.copy(isEmulator = false, udid = "R58M12345"))
         }
 
         assertTrue("avdPort must not be configured" in error.message.orEmpty(), error.message)
@@ -231,13 +231,13 @@ class DeviceConfigTest {
     @Test
     fun `port out of range is rejected`() {
         val error = assertThrows<IllegalArgumentException> {
-            validate(iosSimulator().copy(wdaLocalPort = 70000))
+            validate(iosSimulator.copy(wdaLocalPort = 70000))
         }
 
         assertTrue("between 1 and 65535" in error.message.orEmpty(), error.message)
     }
 
-    private fun secondEmulator() = androidEmulator().copy(
+    private fun secondEmulator() = androidEmulator.copy(
         id = "android-emulator-2",
         udid = "emulator-5556",
         avdPort = 5556,
@@ -248,29 +248,4 @@ class DeviceConfigTest {
 
     private fun validate(vararg devices: Device) =
         DeviceConfigValidator.validate(DeviceConfig(devices.toList()))
-
-    private fun androidEmulator() = AndroidDevice(
-        id = "android-emulator-1",
-        platformVersion = "15",
-        deviceName = "Pixel_9",
-        udid = "emulator-5554",
-        serverPort = 4723,
-        isEmulator = true,
-        avdPort = 5554,
-        systemPort = 8200,
-        chromedriverPort = 9515,
-        appPackage = "com.example.app",
-        appActivity = "com.example.app.MainActivity"
-    )
-
-    private fun iosSimulator() = IOSDevice(
-        id = "ios-simulator-1",
-        platformVersion = "18.0",
-        deviceName = "iPhone 16 Pro",
-        udid = "SIMULATOR_UDID",
-        serverPort = 4724,
-        isEmulator = true,
-        wdaLocalPort = 8100,
-        bundleId = "com.example.app"
-    )
 }

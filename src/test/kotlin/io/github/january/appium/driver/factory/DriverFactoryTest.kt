@@ -2,32 +2,30 @@ package io.github.january.appium.driver.factory
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
-import io.github.january.appium.command.CommandExecutor
 import io.github.january.appium.config.AppLanguage
-import io.github.january.appium.device.data.AndroidDevice
-import io.github.january.appium.device.data.IOSDevice
 import io.github.january.appium.device.platforms.AndroidEmulatorManager
-import io.github.january.appium.device.platforms.FakeCommands
-import io.github.january.appium.device.platforms.failed
-import io.github.january.appium.driver.FAKE_SESSION_ERROR
 import io.github.january.appium.driver.options.AndroidOptionsFactory
 import io.github.january.appium.driver.options.IOSOptionsFactory
 import io.github.january.appium.server.AppiumServerFactory
 import io.github.january.appium.server.AppiumServerManager
-import io.github.january.appium.driver.writeFakeAppium
+import io.github.january.appium.testing.FAKE_SESSION_ERROR
+import io.github.january.appium.testing.FakeCommands
+import io.github.january.appium.testing.androidPhone
+import io.github.january.appium.testing.assumeNodeInstalled
+import io.github.january.appium.testing.failed
+import io.github.january.appium.testing.freePort
+import io.github.january.appium.testing.iosPhone
+import io.github.january.appium.testing.writeFakeAppium
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
-import java.net.InetAddress
-import java.net.ServerSocket
 
 /**
  * Runs both factories against a fake Appium, see [writeFakeAppium].
@@ -41,31 +39,11 @@ class DriverFactoryTest {
     private val servers by lazy { AppiumServerManager(AppiumServerFactory(writeFakeAppium(dir).path)) }
 
     private val phone by lazy {
-        AndroidDevice(
-            id = "android-phone-1",
-            platformVersion = "15",
-            deviceName = "Pixel 9",
-            udid = "R58M123ABC",
-            serverPort = freePort(),
-            isEmulator = false,
-            systemPort = 8200,
-            chromedriverPort = 9515,
-            appPackage = "com.example.app",
-            appActivity = ".MainActivity"
-        )
+        androidPhone.copy(serverPort = freePort())
     }
 
     private val iPhone by lazy {
-        IOSDevice(
-            id = "ios-phone-1",
-            platformVersion = "18.0",
-            deviceName = "iPhone 16 Pro",
-            udid = "00008110-000A1B2C3D4E5F6A",
-            serverPort = freePort(),
-            isEmulator = false,
-            wdaLocalPort = 8100,
-            bundleId = "com.example.app"
-        )
+        iosPhone.copy(serverPort = freePort())
     }
 
     @AfterEach
@@ -189,14 +167,9 @@ class DriverFactoryTest {
         assertNull(settings["waitForSelectorTimeout"])
     }
 
-    private fun freePort(): Int =
-        ServerSocket(0, 50, InetAddress.getLoopbackAddress()).use { it.localPort }
-
     companion object {
         @JvmStatic
         @BeforeAll
-        fun requireNode() {
-            assumeTrue(CommandExecutor.execute("node", "--version").isSuccessful, "node is not installed")
-        }
+        fun requireNode() = assumeNodeInstalled()
     }
 }

@@ -2,7 +2,7 @@ package io.github.january.appium.runtime
 
 import io.github.january.appium.config.FrameworkConfig
 import io.github.january.appium.device.data.DeviceConfig
-import io.github.january.appium.device.data.IOSDevice
+import io.github.january.appium.testing.iosSimulator
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
@@ -15,16 +15,7 @@ class FrameworkRuntimeAppPathTest {
     @TempDir
     lateinit var tempDir: File
 
-    private val simulator = IOSDevice(
-        id = "ios-simulator-1",
-        platformVersion = "18.0",
-        deviceName = "iPhone 16 Pro",
-        udid = "AAAAAAAA-1111-2222-3333-444444444444",
-        serverPort = 4724,
-        isEmulator = true,
-        wdaLocalPort = 8100,
-        bundleId = "com.example.app"
-    )
+    private val simulator = iosSimulator
 
     private fun config(simulatorApp: String, realDeviceApp: String) = FrameworkConfig(
         appiumJsPath = File(tempDir, "appium.js").apply { writeText("") }.path,

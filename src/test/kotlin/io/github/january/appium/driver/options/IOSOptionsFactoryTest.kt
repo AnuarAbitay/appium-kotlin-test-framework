@@ -2,7 +2,8 @@ package io.github.january.appium.driver.options
 
 import io.appium.java_client.ios.options.XCUITestOptions
 import io.github.january.appium.config.AppLanguage
-import io.github.january.appium.device.data.IOSDevice
+import io.github.january.appium.testing.iosPhone
+import io.github.january.appium.testing.iosSimulator
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -17,16 +18,7 @@ class IOSOptionsFactoryTest {
     @TempDir
     lateinit var tempDir: File
 
-    private val simulator = IOSDevice(
-        id = "ios-simulator-1",
-        platformVersion = "18.0",
-        deviceName = "iPhone 16 Pro",
-        udid = "AAAAAAAA-1111-2222-3333-444444444444",
-        serverPort = 4724,
-        isEmulator = true,
-        wdaLocalPort = 8100,
-        bundleId = "com.example.app"
-    )
+    private val simulator = iosSimulator
 
     private val secondSimulator = simulator.copy(
         id = "ios-simulator-2",
@@ -34,11 +26,7 @@ class IOSOptionsFactoryTest {
         wdaLocalPort = 8101
     )
 
-    private val realPhone = simulator.copy(
-        id = "ios-phone-1",
-        udid = "00008110-000A1B2C3D4E5F6A",
-        isEmulator = false
-    )
+    private val realPhone = iosPhone
 
     private fun app(name: String): File =
         File(tempDir, name).apply { mkdirs() }

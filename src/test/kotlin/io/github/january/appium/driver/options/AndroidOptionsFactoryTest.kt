@@ -2,7 +2,8 @@ package io.github.january.appium.driver.options
 
 import io.appium.java_client.android.options.UiAutomator2Options
 import io.github.january.appium.config.AppLanguage
-import io.github.january.appium.device.data.AndroidDevice
+import io.github.january.appium.testing.androidEmulator
+import io.github.january.appium.testing.androidPhone
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -17,26 +18,9 @@ class AndroidOptionsFactoryTest {
     @TempDir
     lateinit var tempDir: File
 
-    private val emulator = AndroidDevice(
-        id = "android-emulator-1",
-        platformVersion = "15",
-        deviceName = "Pixel_9",
-        udid = "emulator-5554",
-        serverPort = 4723,
-        isEmulator = true,
-        systemPort = 8200,
-        chromedriverPort = 9515,
-        appPackage = "com.example.app",
-        appActivity = ".MainActivity",
-        avdPort = 5554
-    )
+    private val emulator = androidEmulator
 
-    private val realPhone = emulator.copy(
-        id = "android-phone-1",
-        udid = "R58M123ABC",
-        isEmulator = false,
-        avdPort = null
-    )
+    private val realPhone = androidPhone
 
     private fun factory(): AndroidOptionsFactory {
         val apk = File(tempDir, "app.apk").apply { writeText("apk") }

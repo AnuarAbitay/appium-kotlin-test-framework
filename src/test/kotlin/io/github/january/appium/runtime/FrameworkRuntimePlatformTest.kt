@@ -1,9 +1,9 @@
 package io.github.january.appium.runtime
 
 import io.github.january.appium.config.FrameworkConfig
-import io.github.january.appium.device.data.AndroidDevice
 import io.github.january.appium.device.data.DeviceConfig
-import io.github.january.appium.device.data.IOSDevice
+import io.github.january.appium.testing.androidPhone
+import io.github.january.appium.testing.iosSimulator
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -18,29 +18,9 @@ class FrameworkRuntimePlatformTest {
     @TempDir
     lateinit var tempDir: File
 
-    private val phone = AndroidDevice(
-        id = "android-phone-1",
-        platformVersion = "15",
-        deviceName = "Pixel 9",
-        udid = "PHONE-1",
-        serverPort = 4723,
-        isEmulator = false,
-        systemPort = 8200,
-        chromedriverPort = 9515,
-        appPackage = "com.example.app",
-        appActivity = ".MainActivity"
-    )
+    private val phone = androidPhone
 
-    private val simulator = IOSDevice(
-        id = "ios-simulator-1",
-        platformVersion = "18.0",
-        deviceName = "iPhone 16 Pro",
-        udid = "AAAAAAAA-1111-2222-3333-444444444444",
-        serverPort = 4724,
-        isEmulator = true,
-        wdaLocalPort = 8100,
-        bundleId = "com.example.app"
-    )
+    private val simulator = iosSimulator
 
     private val config by lazy {
         FrameworkConfig(

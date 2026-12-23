@@ -1,4 +1,4 @@
-package io.github.january.appium.driver
+package io.github.january.appium.testing
 
 import java.io.File
 
@@ -6,7 +6,7 @@ import java.io.File
 const val FAKE_SESSION_ERROR = "Could not find a connected Android device in 20000ms"
 
 /**
- * Writes a fake Appium for driver tests: a node script that answers
+ * Writes a fake Appium for tests that need a server: a node script that answers
  * GET /status, records every other request in `<dir>/requests.log`
  * and fails the first N session starts when `<dir>/fail-sessions` holds N.
  * Every session quit fails while `<dir>/fail-quit` exists.

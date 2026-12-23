@@ -1,7 +1,12 @@
 package io.github.january.appium.device.platforms
 
 import io.github.january.appium.command.CommandResult
-import io.github.january.appium.device.data.AndroidDevice
+import io.github.january.appium.testing.FakeCommands
+import io.github.january.appium.testing.FakeProcess
+import io.github.january.appium.testing.androidEmulator
+import io.github.january.appium.testing.captureWarnings
+import io.github.january.appium.testing.failed
+import io.github.january.appium.testing.ok
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -16,19 +21,7 @@ import kotlin.time.Duration.Companion.seconds
 
 class AndroidEmulatorManagerTest {
 
-    private val emulator = AndroidDevice(
-        id = "android-emulator-1",
-        platformVersion = "15",
-        deviceName = "Pixel_9_API_35",
-        udid = "emulator-5554",
-        serverPort = 4723,
-        isEmulator = true,
-        systemPort = 8200,
-        chromedriverPort = 9515,
-        appPackage = "com.example.app",
-        appActivity = ".MainActivity",
-        avdPort = 5554
-    )
+    private val emulator = androidEmulator.copy(deviceName = "Pixel_9_API_35")
 
     @Test
     fun `running emulator is killed on shutdown`() {

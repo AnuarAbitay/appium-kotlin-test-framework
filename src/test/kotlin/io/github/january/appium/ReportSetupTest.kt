@@ -6,7 +6,6 @@ import java.util.Properties
 
 class ReportSetupTest {
 
-    // Remark 1: unit tests of the framework must not fill the report of device tests.
     @Test
     fun `unit tests write Allure results apart from device tests`() {
         val properties = Properties().apply {

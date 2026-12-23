@@ -1,7 +1,9 @@
 package io.github.january.appium.device.platforms
 
 import io.github.january.appium.command.CommandResult
-import io.github.january.appium.device.data.IOSDevice
+import io.github.january.appium.testing.FakeCommands
+import io.github.january.appium.testing.iosSimulator
+import io.github.january.appium.testing.ok
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -9,16 +11,7 @@ import org.junit.jupiter.api.assertThrows
 
 class IOSSimulatorManagerTest {
 
-    private val simulator = IOSDevice(
-        id = "ios-simulator-1",
-        platformVersion = "18.0",
-        deviceName = "iPhone 16 Pro",
-        udid = "F2283521-29AC-4945-BDE0-BB6EE1964950",
-        serverPort = 4724,
-        isEmulator = true,
-        wdaLocalPort = 8100,
-        bundleId = "com.example.app"
-    )
+    private val simulator = iosSimulator
 
     @Test
     fun `booted simulator is shut down`() {

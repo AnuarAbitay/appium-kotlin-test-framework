@@ -1,6 +1,7 @@
 package io.github.january.appium.device.pool
 
 import io.github.january.appium.device.data.IOSDevice
+import io.github.january.appium.testing.iosSimulator
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertSame
@@ -137,16 +138,8 @@ class DevicePoolTest {
     private fun pool(vararg devices: IOSDevice) =
         DevicePool().apply { initialize(devices.toList()) }
 
-    private fun device(id: String, udid: String, serverPort: Int, wdaLocalPort: Int) = IOSDevice(
-        id = id,
-        platformVersion = "18.0",
-        deviceName = "iPhone 16 Pro",
-        udid = udid,
-        serverPort = serverPort,
-        isEmulator = true,
-        wdaLocalPort = wdaLocalPort,
-        bundleId = "com.example.app"
-    )
+    private fun device(id: String, udid: String, serverPort: Int, wdaLocalPort: Int) =
+        iosSimulator.copy(id = id, udid = udid, serverPort = serverPort, wdaLocalPort = wdaLocalPort)
 
     private companion object {
         val SHORT = 100.milliseconds

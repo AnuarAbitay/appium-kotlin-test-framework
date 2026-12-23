@@ -1,4 +1,4 @@
-package io.github.january.appium.device.platforms
+package io.github.january.appium.testing
 
 import io.github.january.appium.command.CommandResult
 import io.github.january.appium.command.CommandRunner

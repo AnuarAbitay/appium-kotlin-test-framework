@@ -4,19 +4,19 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import io.appium.java_client.AppiumBy
 import io.appium.java_client.android.AndroidDriver
 import io.appium.java_client.android.options.UiAutomator2Options
-import io.github.january.appium.command.CommandExecutor
 import io.github.january.appium.config.AppLanguage
-import io.github.january.appium.device.data.AndroidDevice
-import io.github.january.appium.driver.writeFakeAppium
 import io.github.january.appium.server.AppiumServerFactory
 import io.github.january.appium.server.AppiumServerManager
 import io.github.january.appium.session.MobileSession
 import io.github.january.appium.session.MobileSessionHolder
+import io.github.january.appium.testing.androidPhone
+import io.github.january.appium.testing.assumeNodeInstalled
+import io.github.january.appium.testing.freePort
+import io.github.january.appium.testing.writeFakeAppium
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -27,8 +27,6 @@ import org.openqa.selenium.WebDriverException
 import org.openqa.selenium.WebElement
 import org.openqa.selenium.remote.RemoteWebElement
 import java.io.File
-import java.net.InetAddress
-import java.net.ServerSocket
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -224,20 +222,9 @@ class PageBaseTest {
         @JvmStatic
         @BeforeAll
         fun startSession() {
-            assumeTrue(CommandExecutor.execute("node", "--version").isSuccessful, "node is not installed")
+            assumeNodeInstalled()
 
-            val phone = AndroidDevice(
-                id = "page-phone",
-                platformVersion = "15",
-                deviceName = "Pixel 9",
-                udid = "UDID-page-phone",
-                serverPort = ServerSocket(0, 50, InetAddress.getLoopbackAddress()).use { it.localPort },
-                isEmulator = false,
-                systemPort = 8200,
-                chromedriverPort = 9515,
-                appPackage = "com.example.app",
-                appActivity = ".MainActivity"
-            )
+            val phone = androidPhone.copy(id = "page-phone", serverPort = freePort())
 
             servers = AppiumServerManager(AppiumServerFactory(writeFakeAppium(dir).path))
             servers.startServersForDevices(listOf(phone))

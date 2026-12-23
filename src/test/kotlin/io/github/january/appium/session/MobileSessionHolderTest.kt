@@ -2,25 +2,23 @@ package io.github.january.appium.session
 
 import io.appium.java_client.android.AndroidDriver
 import io.appium.java_client.android.options.UiAutomator2Options
-import io.github.january.appium.command.CommandExecutor
 import io.github.january.appium.config.AppLanguage
-import io.github.january.appium.device.data.AndroidDevice
-import io.github.january.appium.driver.writeFakeAppium
 import io.github.january.appium.server.AppiumServerFactory
 import io.github.january.appium.server.AppiumServerManager
+import io.github.january.appium.testing.androidPhone
+import io.github.january.appium.testing.assumeNodeInstalled
+import io.github.january.appium.testing.freePort
+import io.github.january.appium.testing.writeFakeAppium
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
-import java.net.InetAddress
-import java.net.ServerSocket
 import kotlin.concurrent.thread
 
 /**
@@ -85,20 +83,9 @@ class MobileSessionHolderTest {
         @JvmStatic
         @BeforeAll
         fun startSession() {
-            assumeTrue(CommandExecutor.execute("node", "--version").isSuccessful, "node is not installed")
+            assumeNodeInstalled()
 
-            val phone = AndroidDevice(
-                id = "session-phone",
-                platformVersion = "15",
-                deviceName = "Pixel 9",
-                udid = "UDID-session-phone",
-                serverPort = ServerSocket(0, 50, InetAddress.getLoopbackAddress()).use { it.localPort },
-                isEmulator = false,
-                systemPort = 8200,
-                chromedriverPort = 9515,
-                appPackage = "com.example.app",
-                appActivity = ".MainActivity"
-            )
+            val phone = androidPhone.copy(id = "session-phone", serverPort = freePort())
 
             servers = AppiumServerManager(AppiumServerFactory(writeFakeAppium(dir).path))
             servers.startServersForDevices(listOf(phone))

@@ -1,18 +1,18 @@
 package io.github.january.appium.server
 
-import io.github.january.appium.command.CommandExecutor
 import io.github.january.appium.device.data.IOSDevice
+import io.github.january.appium.testing.assumeNodeInstalled
+import io.github.january.appium.testing.freePort
+import io.github.january.appium.testing.iosSimulator
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.function.ThrowingSupplier
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.net.InetAddress
-import java.net.ServerSocket
 import java.net.Socket
 import java.nio.file.Path
 import java.time.Duration
@@ -208,25 +208,12 @@ class AppiumServerTest {
     private fun isListening(port: Int): Boolean =
         runCatching { Socket(InetAddress.getLoopbackAddress(), port).close() }.isSuccess
 
-    private fun freePort(): Int =
-        ServerSocket(0, 50, InetAddress.getLoopbackAddress()).use { it.localPort }
-
-    private fun device(id: String, port: Int) = IOSDevice(
-        id = id,
-        platformVersion = "18.0",
-        deviceName = "iPhone 16 Pro",
-        udid = "UDID-$id",
-        serverPort = port,
-        isEmulator = true,
-        wdaLocalPort = port + 1000,
-        bundleId = "com.example.app"
-    )
+    private fun device(id: String, port: Int) =
+        iosSimulator.copy(id = id, udid = "UDID-$id", serverPort = port, wdaLocalPort = port + 1000)
 
     companion object {
         @JvmStatic
         @BeforeAll
-        fun requireNode() {
-            assumeTrue(CommandExecutor.execute("node", "--version").isSuccessful, "node is not installed")
-        }
+        fun requireNode() = assumeNodeInstalled()
     }
 }

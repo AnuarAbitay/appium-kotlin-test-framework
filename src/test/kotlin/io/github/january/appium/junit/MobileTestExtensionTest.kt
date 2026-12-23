@@ -1,14 +1,15 @@
 package io.github.january.appium.junit
 
-import io.github.january.appium.command.CommandExecutor
 import io.github.january.appium.config.AppLanguage
 import io.github.january.appium.config.FrameworkConfig
-import io.github.january.appium.device.data.AndroidDevice
 import io.github.january.appium.device.data.DeviceConfig
-import io.github.january.appium.driver.writeFakeAppium
 import io.github.january.appium.runtime.FrameworkRuntime
 import io.github.january.appium.runtime.FrameworkRuntimeHolder
 import io.github.january.appium.session.MobileSessionHolder
+import io.github.january.appium.testing.androidPhone
+import io.github.january.appium.testing.assumeNodeInstalled
+import io.github.january.appium.testing.freePort
+import io.github.january.appium.testing.writeFakeAppium
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -26,8 +27,6 @@ import org.junit.platform.engine.discovery.DiscoverySelectors.selectClass
 import org.junit.platform.testkit.engine.EngineTestKit
 import org.junit.platform.testkit.engine.Events
 import java.io.File
-import java.net.InetAddress
-import java.net.ServerSocket
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -191,18 +190,7 @@ class MobileTestExtensionTest {
         lateinit var dir: File
 
         private val phone by lazy {
-            AndroidDevice(
-                id = "android-phone-1",
-                platformVersion = "15",
-                deviceName = "Pixel 9",
-                udid = "PHONE-1",
-                serverPort = ServerSocket(0, 50, InetAddress.getLoopbackAddress()).use { it.localPort },
-                isEmulator = false,
-                systemPort = 8200,
-                chromedriverPort = 9515,
-                appPackage = "com.example.app",
-                appActivity = ".MainActivity"
-            )
+            androidPhone.copy(serverPort = freePort())
         }
 
         private lateinit var runtime: FrameworkRuntime
@@ -210,7 +198,7 @@ class MobileTestExtensionTest {
         @JvmStatic
         @BeforeAll
         fun startRuntime() {
-            assumeTrue(CommandExecutor.execute("node", "--version").isSuccessful, "node is not installed")
+            assumeNodeInstalled()
 
             val config = FrameworkConfig(
                 appiumJsPath = writeFakeAppium(dir).path,
