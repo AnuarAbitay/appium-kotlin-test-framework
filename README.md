@@ -18,7 +18,7 @@ describes what the user does in the app.
 - **App language** (EN, RU, KK) for the whole run or per test.
 - **Page Objects** with waits, scrolling, swipes and keyboard handling that work
   the same on both platforms.
-- **143 unit tests** of the framework itself, run without any device.
+- **Unit tests** of the framework itself: run in seconds, without any device.
 
 ## Stack
 
@@ -221,3 +221,7 @@ fake server on Node.js that records every request, and `adb`, `emulator` and
 configuration and the pool, emulator and simulator control, Appium servers,
 session start and retries, the JUnit extension and `PageBase`. Tests that need
 the fake Appium are skipped where Node.js is not installed.
+
+The fakes and ready-made test devices (`androidPhone`, `androidEmulator`,
+`iosSimulator`, `iosPhone`) are in the `testing` package of `src/test`: a new
+test changes only what it cares about, e.g. `androidEmulator.copy(avdPort = 5556)`.
