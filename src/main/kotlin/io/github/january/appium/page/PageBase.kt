@@ -16,7 +16,9 @@ import org.openqa.selenium.support.PageFactory
 import org.openqa.selenium.support.ui.ExpectedCondition
 import org.openqa.selenium.support.ui.ExpectedConditions
 import org.openqa.selenium.support.ui.WebDriverWait
-import java.time.Duration
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.toJavaDuration
 
 /**
  * Base class for Page Objects.
@@ -45,7 +47,7 @@ abstract class PageBase {
     fun waitForVisible(
         locator: By,
         timeout: Duration = DEFAULT_TIMEOUT
-    ): WebElement = waitUntil(
+    ): WebElement = waitFor(
         ExpectedConditions.visibilityOfElementLocated(locator),
         timeout
     )
@@ -53,7 +55,7 @@ abstract class PageBase {
     fun waitForVisible(
         element: WebElement,
         timeout: Duration = DEFAULT_TIMEOUT
-    ): WebElement = waitUntil(
+    ): WebElement = waitFor(
         ExpectedConditions.visibilityOf(element),
         timeout
     )
@@ -62,7 +64,7 @@ abstract class PageBase {
         locator: By,
         timeout: Duration = DEFAULT_TIMEOUT
     ) {
-        waitUntil(
+        waitFor(
             ExpectedConditions.invisibilityOfElementLocated(locator),
             timeout
         )
@@ -72,7 +74,7 @@ abstract class PageBase {
         element: WebElement,
         timeout: Duration = DEFAULT_TIMEOUT
     ) {
-        waitUntil(
+        waitFor(
             ExpectedConditions.invisibilityOf(element),
             timeout
         )
@@ -81,7 +83,7 @@ abstract class PageBase {
     fun waitForClickable(
         locator: By,
         timeout: Duration = DEFAULT_TIMEOUT
-    ): WebElement = waitUntil(
+    ): WebElement = waitFor(
         ExpectedConditions.elementToBeClickable(locator),
         timeout
     )
@@ -89,7 +91,7 @@ abstract class PageBase {
     fun waitForClickable(
         element: WebElement,
         timeout: Duration = DEFAULT_TIMEOUT
-    ): WebElement = waitUntil(
+    ): WebElement = waitFor(
         ExpectedConditions.elementToBeClickable(element),
         timeout
     )
@@ -122,8 +124,10 @@ abstract class PageBase {
         expected: String,
         timeout: Duration = DEFAULT_TIMEOUT
     ) {
-        waitUntil(
-            ExpectedConditions.attributeToBe(element, name, expected),
+        // Not ExpectedConditions.attributeToBe: on an empty attribute it asks
+        // for CSS, which a native app does not have, and the wait breaks.
+        waitFor(
+            ExpectedCondition { element.getAttribute(name).orEmpty() == expected },
             timeout
         )
     }
@@ -134,8 +138,8 @@ abstract class PageBase {
         expected: String,
         timeout: Duration = DEFAULT_TIMEOUT
     ) {
-        waitUntil(
-            ExpectedConditions.attributeContains(element, name, expected),
+        waitFor(
+            ExpectedCondition { expected in element.getAttribute(name).orEmpty() },
             timeout
         )
     }
@@ -167,17 +171,25 @@ abstract class PageBase {
         return value == "1" || value.equals("true", ignoreCase = true)
     }
 
+    /** Fails if the keyboard stays on screen, so the next click is not blamed. */
     fun hideKeyboard() {
-        val hidden = runCatching {
+        if (device.isAndroid) {
+            // Appium fails only when the keyboard is shown and cannot be hidden.
             (driver as HidesKeyboard).hideKeyboard()
-        }.isSuccess
+            return
+        }
+
+        if (driver.findElements(IOS_KEYBOARD).isEmpty()) {
+            return
+        }
 
         // XCUITest often cannot hide the keyboard itself:
         // fall back to the keyboard's own dismiss button.
-        if (!hidden && device.isIos) {
+        if (runCatching { (driver as HidesKeyboard).hideKeyboard() }.isFailure) {
             driver.findElements(IOS_KEYBOARD_DISMISS_BUTTON)
                 .firstOrNull()
                 ?.click()
+                ?: error("Cannot hide the iOS keyboard: no Done or Return button on it")
         }
     }
 
@@ -193,7 +205,14 @@ abstract class PageBase {
     ): WebElement {
         repeat(maxScrolls + 1) { attempt ->
             driver.findElements(locator)
-                .firstOrNull(WebElement::isDisplayed)
+                // A row re-rendered since the lookup is stale: treat it as not visible.
+                .firstOrNull {
+                    try {
+                        it.isDisplayed
+                    } catch (_: StaleElementReferenceException) {
+                        false
+                    }
+                }
                 ?.let { return it }
 
             if (attempt < maxScrolls) {
@@ -258,12 +277,12 @@ abstract class PageBase {
         }
     }
 
-    private fun <T : Any> waitUntil(
+    private fun <T : Any> waitFor(
         condition: ExpectedCondition<out T?>,
         timeout: Duration
     ): T {
         return checkNotNull(
-            WebDriverWait(driver, timeout)
+            WebDriverWait(driver, timeout.toJavaDuration())
                 .ignoring(StaleElementReferenceException::class.java)
                 .until(condition)
         )
@@ -290,13 +309,15 @@ abstract class PageBase {
     }
 
     private companion object {
-        val DEFAULT_TIMEOUT: Duration = Duration.ofSeconds(15)
+        val DEFAULT_TIMEOUT: Duration = 15.seconds
 
         const val ANDROID_HINT = "hint"
 
         const val STALE_ATTEMPTS = 3
         const val SCROLL_PERCENT = 0.75
         const val SWIPE_PERCENT = 0.8
+
+        val IOS_KEYBOARD: By = AppiumBy.className("XCUIElementTypeKeyboard")
 
         val IOS_KEYBOARD_DISMISS_BUTTON: By = AppiumBy.iOSClassChain(
             "**/XCUIElementTypeKeyboard/**/XCUIElementTypeButton" +

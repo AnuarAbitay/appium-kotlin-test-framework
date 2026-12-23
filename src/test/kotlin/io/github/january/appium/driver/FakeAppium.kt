@@ -10,6 +10,9 @@ const val FAKE_SESSION_ERROR = "Could not find a connected Android device in 200
  * GET /status, records every other request in `<dir>/requests.log`
  * and fails the first N session starts when `<dir>/fail-sessions` holds N.
  * Every session quit fails while `<dir>/fail-quit` exists.
+ * Other answers come from `<dir>/routes.json`, a list of
+ * `{method, url (regex), body? (regex), status?, value, times?}`: the first match wins,
+ * a rule with `times` answers only that many requests. The rest get null.
  */
 fun writeFakeAppium(dir: File): File {
     val script = File(dir, "fake-appium.js")
@@ -21,6 +24,20 @@ fun writeFakeAppium(dir: File): File {
         const port = Number(args[args.indexOf('--port') + 1]);
         const dir = '${dir.absolutePath}';
         let sessions = 0;
+        let routesText = '';
+        let used = {};
+        const route = (method, url, body) => {
+          const file = dir + '/routes.json';
+          const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '[]';
+          if (text !== routesText) { routesText = text; used = {}; }
+          const routes = JSON.parse(text);
+          const index = routes.findIndex((r, i) =>
+            r.method === method && new RegExp(r.url).test(url) &&
+            (r.body == null || new RegExp(r.body).test(body)) && (r.times == null || (used[i] || 0) < r.times));
+          if (index < 0) return null;
+          used[index] = (used[index] || 0) + 1;
+          return routes[index];
+        };
         const requested = (body) => {
           const capabilities = JSON.parse(body).capabilities;
           return Object.assign({}, capabilities.alwaysMatch, (capabilities.firstMatch || [])[0]);
@@ -45,6 +62,8 @@ fun writeFakeAppium(dir: File): File {
               }
               return send(200, { sessionId: 'session-' + sessions, capabilities: requested(body) });
             }
+            const matched = route(request.method, request.url, body);
+            if (matched) return send(matched.status || 200, matched.value);
             if (request.method === 'DELETE' && fs.existsSync(dir + '/fail-quit')) {
               return send(500, { error: 'unknown error', message: 'quit failed', stacktrace: '' });
             }
