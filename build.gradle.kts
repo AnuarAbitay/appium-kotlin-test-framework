@@ -14,6 +14,9 @@ kotlin {
     jvmToolchain(24)
 }
 
+// One JUnit version for the framework and both test suites.
+val junitVersion = "5.13.4"
+
 dependencies {
     // Mobile automation
     implementation("io.appium:java-client:10.1.1")
@@ -24,7 +27,7 @@ dependencies {
     implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.21.0")
 
     // JUnit extensions and suite bootstrap live in src/main
-    implementation(platform("org.junit:junit-bom:5.13.4"))
+    implementation(platform("org.junit:junit-bom:$junitVersion"))
     implementation("org.junit.jupiter:junit-jupiter-api")
     implementation("org.junit.platform:junit-platform-suite-api")
     // ParameterInfo: lets the extension read arguments of @ParameterizedTest
@@ -63,7 +66,7 @@ tasks.test {
 testing {
     suites {
         register<JvmTestSuite>("mobileTest") {
-            useJUnitJupiter("5.13.4")
+            useJUnitJupiter(junitVersion)
 
             dependencies {
                 // The framework itself: pages, MobileSuite, the JUnit extension.
