@@ -35,7 +35,7 @@ class AndroidDriverFactory(
         val options = optionsFactory.create(device, appLanguage)
         val serverUrl = serverManager.getServerUrlForDevice(device)
 
-        return try {
+        val driver = try {
             AndroidDriver(
                 serverUrl,
                 options
@@ -55,12 +55,16 @@ class AndroidDriverFactory(
                 exception
             )
         }
+
+        optionsFactory.markAppInstalled(device)
+
+        return driver
     }
 
     /**
-     * Parallel tests start at the same moment, and every session
-     * installs the app with adb: emulators sharing one host slow
-     * each other down. A small per-emulator delay (0, 150, 300 ms...)
+     * Parallel tests start at the same moment, and the first session
+     * on every emulator installs the app with adb: emulators sharing
+     * one host slow each other down. A small per-emulator delay (0, 150, 300 ms...)
      * spreads the installs.
      */
     private fun staggerSessionStart(device: AndroidDevice) {

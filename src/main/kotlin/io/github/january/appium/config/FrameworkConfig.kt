@@ -13,8 +13,6 @@ data class FrameworkConfig(
 
     val language: AppLanguage = AppLanguage.DEFAULT,
 
-    // Needs the Appium OCR plugin: `appium plugin install ocr`.
-    val ocrEnabled: Boolean = false,
 
     // How long a test waits for a free device before it fails.
     val deviceWaitTimeout: Duration = DEFAULT_DEVICE_WAIT_TIMEOUT,

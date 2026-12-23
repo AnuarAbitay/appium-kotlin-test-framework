@@ -14,7 +14,6 @@ import java.time.Duration
 
 class AppiumServerFactory(
     appiumJsPath: String,
-    private val ocrEnabled: Boolean = false,
     private val commands: CommandRunner = CommandExecutor
 ) {
 
@@ -109,11 +108,6 @@ class AppiumServerFactory(
             // Allows "insecure" features tests rely on:
             // `mobile: shell` (adb shell), file push/pull, etc.
             .withArgument(GeneralServerFlag.RELAXED_SECURITY)
-            .apply {
-                if (ocrEnabled) {
-                    withArgument(GeneralServerFlag.USE_PLUGINS, OCR_PLUGIN)
-                }
-            }
     }
 
     /**
@@ -151,6 +145,5 @@ class AppiumServerFactory(
         const val APPIUM_LOG_LEVEL = "error:debug"
         val APPIUM_LOG_DIR = File("build/appium-logs")
         const val STARTUP_TIMEOUT_SECONDS = 30L
-        const val OCR_PLUGIN = "ocr"
     }
 }

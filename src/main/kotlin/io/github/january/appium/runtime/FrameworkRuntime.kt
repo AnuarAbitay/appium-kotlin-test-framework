@@ -221,8 +221,7 @@ class FrameworkRuntime private constructor(
             }
 
             val serverFactory = AppiumServerFactory(
-                appiumJsPath = config.appiumJsPath,
-                ocrEnabled = config.ocrEnabled
+                appiumJsPath = config.appiumJsPath
             )
 
             val serverManager = AppiumServerManager(
@@ -347,8 +346,7 @@ class FrameworkRuntime private constructor(
             emulatorManager: AndroidEmulatorManager
         ): DriverManager {
             val optionsFactory = AndroidOptionsFactory(
-                appPath = config.requireAndroidAppPath(),
-                ocrEnabled = config.ocrEnabled
+                appPath = config.requireAndroidAppPath()
             )
 
             val driverFactory = AndroidDriverFactory(
@@ -368,22 +366,14 @@ class FrameworkRuntime private constructor(
             val hasSimulators = devices.any(Device::isEmulator)
             val hasRealDevices = devices.any { !it.isEmulator }
 
-            val simulatorAppPath = if (hasSimulators) {
-                config.requireIosSimulatorAppPath()
-            } else {
-                config.iosSimulatorAppPath.orEmpty()
-            }
-
-            val realDeviceAppPath = if (hasRealDevices) {
-                config.requireIosRealDeviceAppPath()
-            } else {
-                config.iosRealDeviceAppPath.orEmpty()
-            }
+            // A device type absent from the run gets a blank path,
+            // so a stale path in the config does not stop the run.
+            val simulatorAppPath = if (hasSimulators) config.requireIosSimulatorAppPath() else ""
+            val realDeviceAppPath = if (hasRealDevices) config.requireIosRealDeviceAppPath() else ""
 
             val optionsFactory = IOSOptionsFactory(
                 simulatorAppPath = simulatorAppPath,
-                realDeviceAppPath = realDeviceAppPath,
-                ocrEnabled = config.ocrEnabled
+                realDeviceAppPath = realDeviceAppPath
             )
 
             val driverFactory = IOSDriverFactory(

@@ -27,14 +27,11 @@ class DeviceConfigTest {
     }
 
     @Test
-    fun `platform name picks the device type and its driver`() {
+    fun `platform name picks the device type`() {
         val (android, ios) = DeviceConfigLoader.load().devices
 
         assertInstanceOf(AndroidDevice::class.java, android)
-        assertEquals("UiAutomator2", android.automationName)
-
         assertInstanceOf(IOSDevice::class.java, ios)
-        assertEquals("XCUITest", ios.automationName)
     }
 
     @Test

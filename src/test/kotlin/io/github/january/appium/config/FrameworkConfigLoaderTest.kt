@@ -21,7 +21,7 @@ class FrameworkConfigLoaderTest {
     fun noFrameworkVariablesInEnvironment() {
         listOf(
             "APPIUM_JS_PATH", "ANDROID_APP_PATH", "IOS_SIMULATOR_APP_PATH",
-            "IOS_REAL_DEVICE_APP_PATH", "FRAMEWORK_LANGUAGE", "OCR_ENABLED", "DEVICE_WAIT_TIMEOUT", "EMULATOR_HEADLESS"
+            "IOS_REAL_DEVICE_APP_PATH", "FRAMEWORK_LANGUAGE", "DEVICE_WAIT_TIMEOUT", "EMULATOR_HEADLESS"
         ).forEach { name ->
             assumeTrue(System.getenv(name) == null, "$name is set in the environment")
         }
@@ -45,7 +45,7 @@ class FrameworkConfigLoaderTest {
     fun `value missing everywhere uses the default`() {
         val config = load()
 
-        assertEquals(false, config.ocrEnabled)
+        assertEquals(true, config.emulatorHeadless)
     }
 
     @Test
@@ -113,15 +113,15 @@ class FrameworkConfigLoaderTest {
 
     @Test
     fun `flag is case-insensitive`() {
-        val config = load("framework.ocr.enabled" to "TRUE")
+        val config = load("framework.emulator.headless" to "FALSE")
 
-        assertTrue(config.ocrEnabled)
+        assertFalse(config.emulatorHeadless)
     }
 
     @Test
     fun `flag other than true or false is rejected`() {
         assertThrows<IllegalArgumentException> {
-            load("framework.ocr.enabled" to "yes")
+            load("framework.emulator.headless" to "yes")
         }
     }
 
@@ -137,12 +137,12 @@ class FrameworkConfigLoaderTest {
     @Test
     fun `invalid flag from a system property names that property`() {
         val error = assertThrows<IllegalArgumentException> {
-            load("framework.ocr.enabled" to "yes")
+            load("framework.emulator.headless" to "yes")
         }
 
         val message = error.message.orEmpty()
 
-        assertTrue("framework.ocr.enabled" in message, message)
+        assertTrue("framework.emulator.headless" in message, message)
     }
 
     private fun load(vararg properties: Pair<String, String>): FrameworkConfig {

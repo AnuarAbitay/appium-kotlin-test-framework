@@ -33,11 +33,8 @@ sealed class Device {
     abstract val serverPort: Int
     abstract val isEmulator: Boolean
 
-    /** Appium `platformName`, set by the class. */
+    /** `platformName` as written in devices.yml, set by the class. */
     abstract val platformName: String
-
-    /** Appium `automationName`: the driver of the platform, set by the class. */
-    abstract val automationName: String
 
     val isAndroid: Boolean
         get() = this is AndroidDevice
@@ -70,9 +67,6 @@ data class AndroidDevice(
     override val platformName: String
         get() = PLATFORM_NAME
 
-    override val automationName: String
-        get() = "UiAutomator2"
-
     companion object {
         const val PLATFORM_NAME = "Android"
     }
@@ -94,9 +88,6 @@ data class IOSDevice(
 ) : Device() {
     override val platformName: String
         get() = PLATFORM_NAME
-
-    override val automationName: String
-        get() = "XCUITest"
 
     companion object {
         const val PLATFORM_NAME = "iOS"

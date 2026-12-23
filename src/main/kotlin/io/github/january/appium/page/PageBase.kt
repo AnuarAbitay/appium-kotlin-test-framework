@@ -4,7 +4,6 @@ import io.appium.java_client.AppiumBy
 import io.appium.java_client.AppiumDriver
 import io.appium.java_client.HidesKeyboard
 import io.appium.java_client.pagefactory.AppiumFieldDecorator
-import io.appium.java_client.remote.SupportsContextSwitching
 import io.github.january.appium.config.AppLanguage
 import io.github.january.appium.device.data.Device
 import io.github.january.appium.session.MobileSessionHolder
@@ -35,7 +34,7 @@ abstract class PageBase {
     protected val device: Device
         get() = MobileSessionHolder.get().device
 
-    /** Language the app runs in, e.g. to pick a localized text for OCR. */
+    /** Language the app runs in, e.g. to pick a localized expected text. */
     protected val appLanguage: AppLanguage
         get() = MobileSessionHolder.get().appLanguage
 
@@ -259,76 +258,6 @@ abstract class PageBase {
         }
     }
 
-    // until() throws TimeoutException on failure, so null never comes back.
-    /**
-     * Taps text found on a screenshot by the Appium OCR plugin.
-     * For what the accessibility tree does not show: text drawn on
-     * a canvas, inside images, in games or custom-rendered views.
-     * Needs OCR_ENABLED=true and `appium plugin install ocr`.
-     */
-    fun tapByOcrText(
-        text: String,
-        timeout: Duration = OCR_TIMEOUT
-    ) {
-        inOcrContext {
-            findOcrLine(text, timeout).click()
-        }
-    }
-
-    fun waitForOcrText(
-        text: String,
-        timeout: Duration = OCR_TIMEOUT
-    ) {
-        inOcrContext {
-            findOcrLine(text, timeout)
-        }
-    }
-
-    /**
-     * In the OCR context the page source is recognized screen text:
-     * `<lines><item>text</item>...</lines>`, and found items can be
-     * tapped. Always switch back: native locators fail inside OCR.
-     */
-    private fun <T> inOcrContext(action: () -> T): T {
-        val contexts = driver as SupportsContextSwitching
-
-        check(OCR_CONTEXT in contexts.contextHandles) {
-            "OCR context is not available. Set OCR_ENABLED=true " +
-                    "and install the plugin: appium plugin install ocr"
-        }
-
-        contexts.context(OCR_CONTEXT)
-
-        try {
-            return action()
-        } finally {
-            contexts.context(NATIVE_CONTEXT)
-        }
-    }
-
-    private fun findOcrLine(
-        text: String,
-        timeout: Duration
-    ): WebElement {
-        val locator = By.xpath(
-            "//lines/item[contains(text(), ${xpathLiteral(text)})]"
-        )
-
-        // Each lookup recognizes a fresh screenshot (cache is off),
-        // so polling waits for the text to appear.
-        return checkNotNull(
-            WebDriverWait(driver, timeout)
-                .pollingEvery(OCR_POLL_INTERVAL)
-                .ignoring(NoSuchElementException::class.java)
-                .until { it.findElement(locator) }
-        )
-    }
-
-    // XPath 1.0 has no escaping: a text with ' must be quoted with ".
-    private fun xpathLiteral(text: String): String {
-        return if ('\'' in text) "\"$text\"" else "'$text'"
-    }
-
     private fun <T : Any> waitUntil(
         condition: ExpectedCondition<out T?>,
         timeout: Duration
@@ -362,11 +291,6 @@ abstract class PageBase {
 
     private companion object {
         val DEFAULT_TIMEOUT: Duration = Duration.ofSeconds(15)
-
-        val OCR_TIMEOUT: Duration = Duration.ofSeconds(10)
-        val OCR_POLL_INTERVAL: Duration = Duration.ofMillis(500)
-        const val OCR_CONTEXT = "OCR"
-        const val NATIVE_CONTEXT = "NATIVE_APP"
 
         const val ANDROID_HINT = "hint"
 

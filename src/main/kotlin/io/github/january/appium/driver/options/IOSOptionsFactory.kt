@@ -8,10 +8,12 @@ import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
 
 class IOSOptionsFactory(
-    private val simulatorAppPath: String,
-    private val realDeviceAppPath: String,
-    private val ocrEnabled: Boolean = false
+    simulatorAppPath: String,
+    realDeviceAppPath: String
 ) {
+
+    private val simulatorApp = findApp(simulatorAppPath, SIMULATOR)
+    private val realDeviceApp = findApp(realDeviceAppPath, REAL_DEVICE)
 
     /**
      * Real devices whose WebDriverAgent was already built in this run.
@@ -28,10 +30,8 @@ class IOSOptionsFactory(
         val app = resolveApplication(device)
 
         val options = XCUITestOptions()
-            .setPlatformName(device.platformName)
             .setPlatformVersion(device.platformVersion)
             .setDeviceName(device.deviceName)
-            .setAutomationName(device.automationName)
             .setUdid(device.udid)
 
             .setApp(app.absolutePath)
@@ -59,10 +59,6 @@ class IOSOptionsFactory(
             applyRealDeviceOptions(options, device)
         }
 
-        if (ocrEnabled) {
-            options.withOcrSettings(appLanguage)
-        }
-
         return options
     }
 
@@ -84,13 +80,13 @@ class IOSOptionsFactory(
             // With a hardware keyboard the software one never appears
             // and keyboard-related steps behave unlike a real phone.
             .setConnectHardwareKeyboard(false)
-            .setIsHeadless(true)
             .setShowXcodeLog(false)
 
-            // A fresh WDA for every session: slower, but no leftovers
-            // of a crashed previous session.
+            // Reuse the WDA already running on the simulator: reinstalling
+            // it costs time on every session. If it does not answer,
+            // Appium starts a new one.
             .setUsePrebuiltWda(false)
-            .setUseNewWDA(true)
+            .setUseNewWDA(false)
             .setWdaConnectionTimeout(WDA_CONNECTION_TIMEOUT)
             // Several simulators share one Mac: a separate test manager
             // per device avoids XCTest cross-talk between them.
@@ -129,32 +125,34 @@ class IOSOptionsFactory(
     }
 
     private fun resolveApplication(device: IOSDevice): File {
-        val configuredPath = if (device.isEmulator) {
-            simulatorAppPath
-        } else {
-            realDeviceAppPath
-        }
+        val app = if (device.isEmulator) simulatorApp else realDeviceApp
+        val deviceType = if (device.isEmulator) SIMULATOR else REAL_DEVICE
 
-        val deviceType = if (device.isEmulator) {
-            "iOS Simulator"
-        } else {
-            "iOS real device"
-        }
-
-        require(configuredPath.isNotBlank()) {
+        return requireNotNull(app) {
             "$deviceType application path is not configured"
         }
-
-        val app = File(configuredPath).absoluteFile
-
-        require(app.exists()) {
-            "$deviceType application was not found: ${app.path}"
-        }
-
-        return app
     }
 
     private companion object {
+        const val SIMULATOR = "iOS Simulator"
+        const val REAL_DEVICE = "iOS real device"
+
+        /**
+         * Checks the app at start, before any device boots.
+         * A blank path means this device type is not used in the run.
+         */
+        fun findApp(path: String, deviceType: String): File? {
+            if (path.isBlank()) return null
+
+            val app = File(path).absoluteFile
+
+            require(app.exists()) {
+                "$deviceType application was not found: ${app.path}"
+            }
+
+            return app
+        }
+
         val NEW_COMMAND_TIMEOUT: Duration =
             Duration.ofMinutes(30)
 

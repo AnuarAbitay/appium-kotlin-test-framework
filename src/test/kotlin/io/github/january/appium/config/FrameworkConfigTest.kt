@@ -48,11 +48,11 @@ class FrameworkConfigTest {
     }
 
     @Test
-    fun `each language gives the codes Android, iOS and OCR expect`() {
-        assertEquals(listOf("en", "US", "en_US", "eng"), AppLanguage.EN.codes())
-        assertEquals(listOf("ru", "RU", "ru_RU", "rus"), AppLanguage.RU.codes())
-        assertEquals(listOf("kk", "KZ", "kk_KZ", "kaz"), AppLanguage.KK.codes())
+    fun `each language gives the codes Android and iOS expect`() {
+        assertEquals(listOf("en", "US", "en_US"), AppLanguage.EN.codes())
+        assertEquals(listOf("ru", "RU", "ru_RU"), AppLanguage.RU.codes())
+        assertEquals(listOf("kk", "KZ", "kk_KZ"), AppLanguage.KK.codes())
     }
 
-    private fun AppLanguage.codes() = listOf(language, country, iosLocale, ocrLanguage)
+    private fun AppLanguage.codes() = listOf(language, country, iosLocale)
 }

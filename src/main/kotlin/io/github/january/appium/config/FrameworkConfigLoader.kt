@@ -31,11 +31,6 @@ object FrameworkConfigLoader {
                 propertyName = LANGUAGE_PROPERTY,
                 environmentName = LANGUAGE_ENV
             ),
-            ocrEnabled = getFlag(
-                propertyName = OCR_ENABLED_PROPERTY,
-                environmentName = OCR_ENABLED_ENV,
-                default = false
-            ),
             emulatorHeadless = getFlag(
                 propertyName = EMULATOR_HEADLESS_PROPERTY,
                 environmentName = EMULATOR_HEADLESS_ENV,
@@ -191,11 +186,7 @@ object FrameworkConfigLoader {
     private const val LANGUAGE_ENV =
         "FRAMEWORK_LANGUAGE"
 
-    private const val OCR_ENABLED_PROPERTY =
-        "framework.ocr.enabled"
 
-    private const val OCR_ENABLED_ENV =
-        "OCR_ENABLED"
 
     private const val DEVICE_WAIT_TIMEOUT_PROPERTY =
         "framework.device.wait.timeout"

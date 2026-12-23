@@ -5,13 +5,22 @@ import io.github.january.appium.config.AppLanguage
 import io.github.january.appium.device.data.AndroidDevice
 import java.io.File
 import java.time.Duration
+import java.util.concurrent.ConcurrentHashMap
 
 class AndroidOptionsFactory(
-    appPath: String,
-    private val ocrEnabled: Boolean = false
+    appPath: String
 ) {
 
     private val appFile = File(appPath).absoluteFile
+
+    /**
+     * Devices that already got the current build of the app in this run.
+     * Appium skips installing an apk with the same versionCode, so the
+     * first session on a device forces the install; later sessions only
+     * clear the app data.
+     */
+    private val devicesWithCurrentBuild: MutableSet<String> =
+        ConcurrentHashMap.newKeySet()
 
     init {
         require(appPath.isNotBlank()) {
@@ -28,11 +37,9 @@ class AndroidOptionsFactory(
         appLanguage: AppLanguage
     ): UiAutomator2Options {
         return UiAutomator2Options()
-            .setPlatformName(device.platformName)
             .setPlatformVersion(device.platformVersion)
             .setDeviceName(device.deviceName)
             .setUdid(device.udid)
-            .setAutomationName(device.automationName)
 
             // Application: wait until the launch activity is really shown.
             .setApp(appFile.path)
@@ -46,18 +53,19 @@ class AndroidOptionsFactory(
             .setLanguage(appLanguage.language)
             .setLocale(appLanguage.country)
 
-            // Lifecycle: every test starts from a freshly installed app,
-            // no state leaks between tests.
-            .setFullReset(true)
+            // Lifecycle: every test starts with cleared app data, as after
+            // a fresh install, without reinstalling the app each time.
+            .setFullReset(false)
             .setNoReset(false)
+            .setEnforceAppInstall(device.id !in devicesWithCurrentBuild)
             .setAutoGrantPermissions(true)
             .setGpsEnabled(true)
 
             // Device behaviour during the session.
             .setDisableWindowAnimation(true)
-            .setIsHeadless(true)
-            // Emulators have no lock screen: skip the unlock helper app.
-            .setSkipUnlock(true)
+            // Emulators have no lock screen. A real phone may fall asleep
+            // between tests: Appium wakes it and dismisses a swipe lock.
+            .setSkipUnlock(device.isEmulator)
             // Android 9+ forbids hidden APIs; ignore the warning on emulators.
             .setIgnoreHiddenApiPolicyError(true)
 
@@ -78,14 +86,16 @@ class AndroidOptionsFactory(
             .setChromedriverPort(device.chromedriverPort)
 
             .apply {
-                // Hides the on-screen keyboard right after typing,
-                // so it never covers the next element.
+                // Replaces the on-screen keyboard with an empty one for the
+                // whole session, so it never covers elements. Typing still
+                // works; keyboard buttons (Done, Search) cannot be tapped.
                 setCapability("appium:hideKeyboard", true)
-
-                if (ocrEnabled) {
-                    withOcrSettings(appLanguage)
-                }
             }
+    }
+
+    /** Call after a session started, so later sessions skip the install. */
+    fun markAppInstalled(device: AndroidDevice) {
+        devicesWithCurrentBuild += device.id
     }
 
     private companion object {

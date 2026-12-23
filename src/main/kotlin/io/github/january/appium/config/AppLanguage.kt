@@ -28,16 +28,14 @@ package io.github.january.appium.config
  *
  * @property language ISO 639 code: Appium `language` on both platforms.
  * @property country ISO 3166 code: Appium `locale` on Android.
- * @property ocrLanguage Tesseract code for the Appium OCR plugin.
  */
 enum class AppLanguage(
     val language: String,
-    val country: String,
-    val ocrLanguage: String
+    val country: String
 ) {
-    EN("en", "US", "eng"),
-    RU("ru", "RU", "rus"),
-    KK("kk", "KZ", "kaz");
+    EN("en", "US"),
+    RU("ru", "RU"),
+    KK("kk", "KZ");
 
     /** Appium `locale` on iOS: XCUITest wants the `en_US` form. */
     val iosLocale: String
