@@ -6,9 +6,13 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.function.ThrowingSupplier
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 class AndroidEmulatorManagerTest {
 
@@ -164,5 +168,40 @@ class AndroidEmulatorManagerTest {
                 else -> ok()
             }
         }
+    }
+
+    @Test
+    fun `emulator gone from ADB fails fast instead of waiting the timeout`() {
+        val manager = AndroidEmulatorManager(FakeCommands { ok("List of devices attached\n") })
+
+        val error = assertTimeoutPreemptively(Duration.ofSeconds(15), ThrowingSupplier {
+            assertThrows<IllegalStateException> {
+                manager.waitForAvdReady("emulator-5554", 2.minutes)
+            }
+        })
+
+        assertTrue("gone from ADB" in error.message.orEmpty(), error.message)
+    }
+
+    @Test
+    fun `emulator that reappears after an ADB restart is waited for`() {
+        val listings = AtomicInteger()
+
+        val commands = FakeCommands { command ->
+            val visible = listings.get() >= 2
+
+            when {
+                command == listOf("adb", "devices") -> {
+                    listings.incrementAndGet()
+                    ok("List of devices attached\n" + if (visible) "emulator-5554\tdevice" else "")
+                }
+                "get-state" in command -> if (visible) ok("device") else failed()
+                "sys.boot_completed" in command -> ok("1")
+                "pm" in command -> ok("package:/system/framework/framework-res.apk")
+                else -> ok()
+            }
+        }
+
+        AndroidEmulatorManager(commands).waitForAvdReady("emulator-5554", 30.seconds)
     }
 }

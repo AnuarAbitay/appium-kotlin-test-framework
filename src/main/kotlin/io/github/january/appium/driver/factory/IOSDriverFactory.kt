@@ -15,9 +15,7 @@ class IOSDriverFactory(
         device: IOSDevice,
         appLanguage: AppLanguage
     ): IOSDriver {
-        check(serverManager.isServerRunningForDevice(device)) {
-            "Appium server for iOS device '${device.id}' is not running"
-        }
+        serverManager.ensureServerRunning(device)
 
         serverManager.waitForServerReady(device)
 
@@ -30,10 +28,13 @@ class IOSDriverFactory(
                 options
             )
         } catch (exception: Exception) {
+            // Selenium adds host and build info after the first line.
+            val reason = exception.message?.lineSequence()?.firstOrNull()
+
             throw IllegalStateException(
                 "Failed to create iOS driver " +
                         "for device '${device.id}' " +
-                        "using Appium server '$serverUrl'",
+                        "using Appium server '$serverUrl': $reason",
                 exception
             )
         }

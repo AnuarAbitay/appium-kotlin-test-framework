@@ -26,8 +26,14 @@ class AppiumServerFactory(
         }
     }
 
+    /**
+     * Starts an Appium server for [device] with its log in
+     * `build/appium-logs/<id>.log`. On a restart ([keepPreviousLog]) the
+     * log of the failed server is kept as `<id>.failed-<n>.log`.
+     */
     fun createAndStartServer(
-        device: Device
+        device: Device,
+        keepPreviousLog: Boolean = false
     ): AppiumDriverLocalService {
         require(isPortAvailable(device.serverPort)) {
             "Appium server port ${device.serverPort} for device '${device.id}' " +
@@ -37,8 +43,22 @@ class AppiumServerFactory(
 
         val logFile = File(APPIUM_LOG_DIR, "${device.id}.log")
 
-        // Keep only this run in the log.
-        logFile.delete()
+        if (keepPreviousLog && logFile.exists()) {
+            val keptLog = generateSequence(1) { it + 1 }
+                .map { File(APPIUM_LOG_DIR, "${device.id}.failed-$it.log") }
+                .first { !it.exists() }
+
+            logFile.renameTo(keptLog)
+            logger.warn { "Log of the failed Appium server for '${device.id}': $keptLog" }
+        } else {
+            // Keep only this run in the logs.
+            APPIUM_LOG_DIR
+                .listFiles { file ->
+                    file.name == logFile.name || file.name.startsWith("${device.id}.failed-")
+                }
+                ?.forEach(File::delete)
+        }
+
         logFile.absoluteFile.parentFile.mkdirs()
 
         val service = AppiumDriverLocalService.buildService(
@@ -71,13 +91,10 @@ class AppiumServerFactory(
         }
     }
 
+    /** Stops the server process, also a hung one that does not answer. */
     fun stopServerInstance(
         server: AppiumDriverLocalService
     ) {
-        if (!server.isRunning) {
-            return
-        }
-
         try {
             server.stop()
         } catch (exception: Exception) {

@@ -17,16 +17,11 @@ class AndroidDriverFactory(
         device: AndroidDevice,
         appLanguage: AppLanguage
     ): AndroidDriver {
-        check(serverManager.isServerRunningForDevice(device)) {
-            "Appium server for Android device '${device.id}' " +
-                    "is not running"
-        }
+        serverManager.ensureServerRunning(device)
 
         if (device.isEmulator) {
-            staggerSessionStart(device)
-
-            // An emulator can drop out of ADB between tests (a crash,
-            // a restarted ADB server): check it before installing the app.
+            // An emulator can crash or drop out of ADB between tests
+            // (a restarted ADB server): check it before the session.
             emulatorManager.waitForAvdReady(device.udid)
         }
 
@@ -48,10 +43,13 @@ class AndroidDriverFactory(
                 }
             }
         } catch (exception: Exception) {
+            // Selenium adds host and build info after the first line.
+            val reason = exception.message?.lineSequence()?.firstOrNull()
+
             throw IllegalStateException(
                 "Failed to create Android driver " +
                         "for device '${device.id}' " +
-                        "using Appium server '$serverUrl'",
+                        "using Appium server '$serverUrl': $reason",
                 exception
             )
         }
@@ -61,36 +59,22 @@ class AndroidDriverFactory(
         return driver
     }
 
-    /**
-     * Parallel tests start at the same moment, and the first session
-     * on every emulator installs the app with adb: emulators sharing
-     * one host slow each other down. A small per-emulator delay (0, 150, 300 ms...)
-     * spreads the installs.
-     */
-    private fun staggerSessionStart(device: AndroidDevice) {
-        val avdPort = device.avdPort
-            ?: return
-
-        val emulatorIndex = ((avdPort - FIRST_AVD_PORT) / AVD_PORT_STEP)
-            .coerceAtLeast(0)
-
-        Thread.sleep(emulatorIndex * STAGGER_STEP_MILLIS)
-    }
-
     private companion object {
-        // Emulator console ports go 5554, 5556, ...: adb takes the odd one.
-        const val FIRST_AVD_PORT = 5554
-        const val AVD_PORT_STEP = 2
-        const val STAGGER_STEP_MILLIS = 150L
-
-        // UiAutomator2 waits for the UI to become idle before every
-        // action by default; animated apps make that slow and flaky.
+        /**
+         * UiAutomator2 settings applied to every session. Everything else
+         * stays at Appium defaults, so locators work as in Appium Inspector.
+         *
+         * An app on Jetpack Compose whose test tags have no `package:id/`
+         * prefix needs `driver.setSetting("disableIdLocatorAutocompletion", true)`:
+         * otherwise Appium adds the prefix to `AppiumBy.id` and finds nothing.
+         */
         val SESSION_SETTINGS = mapOf(
+            // Do not wait for the UI to become idle before every action:
+            // animated apps never become idle, every action gets slow.
             "waitForIdleTimeout" to 0,
-            "waitForSelectorTimeout" to 5_000,
-            "actionAcknowledgmentTimeout" to 0,
-            "ignoreUnimportantViews" to true,
-            "disableIdLocatorAutocompletion" to true
+            // Do not wait for the system to confirm a tap or typed text:
+            // the action still runs, explicit waits in pages check its result.
+            "actionAcknowledgmentTimeout" to 0
         )
     }
 }

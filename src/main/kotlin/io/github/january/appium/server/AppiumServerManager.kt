@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
+import org.apache.logging.log4j.kotlin.logger
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
@@ -64,6 +65,39 @@ class AppiumServerManager(
 
                 throw startException
             }
+        }
+    }
+
+    /**
+     * Restarts the server of [device] if it crashed or hung, so the rest
+     * of the run goes on instead of failing every test on this device.
+     * The log of the failed server is kept next to the new one.
+     */
+    fun ensureServerRunning(
+        device: Device
+    ) {
+        if (servers[device.id]?.isRunning == true) {
+            return
+        }
+
+        synchronized(lifecycleLock) {
+            val server = servers[device.id]
+                ?: error("Appium server for device '${device.id}' has not been started")
+
+            if (server.isRunning) {
+                return
+            }
+
+            logger.warn { "Appium server for '${device.id}' is not running, restarting it" }
+
+            // A hung server still holds the port: stop() kills its process.
+            serverFactory.stopServerInstance(server)
+            servers.remove(device.id, server)
+
+            servers[device.id] = serverFactory.createAndStartServer(
+                device = device,
+                keepPreviousLog = true
+            )
         }
     }
 

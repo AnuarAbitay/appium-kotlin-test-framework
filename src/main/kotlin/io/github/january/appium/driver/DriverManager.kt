@@ -157,7 +157,7 @@ class DriverManager private constructor(
 
         throw IllegalStateException(
             "Failed to create driver for device '${device.id}' " +
-                    "after $MAX_ATTEMPTS attempts",
+                    "after $MAX_ATTEMPTS attempts: ${lastFailure?.message}",
             lastFailure
         )
     }

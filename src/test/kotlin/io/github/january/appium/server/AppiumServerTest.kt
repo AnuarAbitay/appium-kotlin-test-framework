@@ -95,6 +95,57 @@ class AppiumServerTest {
         assertTrue(arguments.any { it.endsWith("appium-logs/ios-1.log") }, arguments.toString())
     }
 
+    @Test
+    fun `crashed server is restarted and its log is kept`() {
+        val device = device("restart-crashed", freePort())
+        val manager = AppiumServerManager(AppiumServerFactory(fakeAppium().path))
+
+        try {
+            manager.startServersForDevices(listOf(device))
+            send(device.serverPort, "/crash")
+
+            manager.ensureServerRunning(device)
+            manager.waitForServerReady(device)
+
+            val keptLog = File("build/appium-logs/restart-crashed.failed-1.log")
+            assertTrue(keptLog.readText().startsWith("server started"), keptLog.path)
+            assertTrue(File("build/appium-logs/restart-crashed.log").isFile)
+        } finally {
+            manager.stopAllServers()
+            File("build/appium-logs").listFiles { file -> file.name.startsWith("restart-crashed.") }
+                ?.forEach(File::delete)
+        }
+    }
+
+    @Test
+    fun `hung server is killed and restarted on the same port`() {
+        val device = device("restart-hung", freePort())
+        val manager = AppiumServerManager(AppiumServerFactory(fakeAppium().path))
+
+        try {
+            manager.startServersForDevices(listOf(device))
+            send(device.serverPort, "/hang")
+
+            assertTimeoutPreemptively(Duration.ofSeconds(30)) {
+                manager.ensureServerRunning(device)
+                manager.waitForServerReady(device)
+            }
+        } finally {
+            manager.stopAllServers()
+            File("build/appium-logs").listFiles { file -> file.name.startsWith("restart-hung.") }
+                ?.forEach(File::delete)
+        }
+    }
+
+    /** Fire-and-forget request: a crashing or hung server never answers. */
+    private fun send(port: Int, path: String) {
+        runCatching {
+            val connection = java.net.URI("http://127.0.0.1:$port$path").toURL().openConnection()
+            connection.readTimeout = 500
+            connection.getInputStream().close()
+        }
+    }
+
     @org.junit.jupiter.api.AfterEach
     fun stopListeners() {
         started.forEach(Process::destroyForcibly)
@@ -106,7 +157,10 @@ class AppiumServerTest {
                 .exceptionOrNull()
         })
 
-    /** Fake Appium: answers 200 on every path. */
+    /**
+     * Fake Appium: answers 200 on every path and writes a line to its --log file.
+     * GET /crash ends the process, GET /hang stops answering at all.
+     */
     private fun fakeAppium(): File {
         val script = dir.resolve("fake-appium.js").toFile()
 
@@ -114,9 +168,18 @@ class AppiumServerTest {
             """
             const args = process.argv.slice(2);
             const port = Number(args[args.indexOf('--port') + 1]);
-            require('fs').writeFileSync('${dir.toAbsolutePath()}/' + port + '.args', args.join('\n'));
+            const fs = require('fs');
+            fs.writeFileSync('${dir.toAbsolutePath()}/' + port + '.args', args.join('\n'));
+            if (args.includes('--log')) fs.writeFileSync(args[args.indexOf('--log') + 1], 'server started on ' + port + '\n');
+            let hung = false;
             require('http')
-              .createServer((request, response) => { response.writeHead(200); response.end('{"value":{"ready":true}}'); })
+              .createServer((request, response) => {
+                if (request.url === '/crash') process.exit(1);
+                if (request.url === '/hang') hung = true;
+                if (hung) return;
+                response.writeHead(200);
+                response.end('{"value":{"ready":true}}');
+              })
               .listen(port, '127.0.0.1');
             """.trimIndent()
         )

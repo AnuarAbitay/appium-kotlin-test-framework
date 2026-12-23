@@ -21,6 +21,8 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /** Starts, prepares and stops Android emulators through [commands]. */
 class AndroidEmulatorManager(
@@ -61,15 +63,40 @@ class AndroidEmulatorManager(
         shutdownEmulatorsInternal(androidEmulators)
     }
 
+    /**
+     * Checks before a session that an emulator booted earlier still works.
+     * Waits while it is offline or busy. Unlike at boot, an emulator missing
+     * from ADB here has crashed or was closed and never comes back by itself,
+     * so after [GONE_GRACE] it fails at once instead of waiting [timeout].
+     * The grace covers an ADB server restart: emulators reappear in seconds.
+     */
     fun waitForAvdReady(
         udid: String,
         timeout: Duration = 2.minutes
     ) {
-        waitUntilReady(
-            udid = udid,
-            timeout = timeout,
-            pollInterval = 1.seconds
-        )
+        var missingSince: TimeMark? = null
+
+        val isReady = waitUntil(timeout, pollInterval = 1.seconds) {
+            if (getAdbDeviceState(udid) != ABSENT) {
+                missingSince = null
+                return@waitUntil isDeviceReady(udid)
+            }
+
+            val since = missingSince
+                ?: TimeSource.Monotonic.markNow().also { missingSince = it }
+
+            check(since.elapsedNow() < GONE_GRACE) {
+                "Android emulator '$udid' is gone from ADB: it crashed or was closed. " +
+                        "Start it again or restart the run"
+            }
+
+            false
+        }
+
+        check(isReady) {
+            "Android emulator '$udid' was not ready within $timeout. " +
+                    "Current ADB state: ${getAdbDeviceState(udid)}"
+        }
     }
 
     private suspend fun shutdownEmulatorsInternal(
@@ -498,6 +525,7 @@ class AndroidEmulatorManager(
 
     private companion object {
         val BOOT_TIMEOUT = 4.minutes
+        val GONE_GRACE = 5.seconds
         val BOOT_POLL_INTERVAL = 2.seconds
 
         val SHUTDOWN_TIMEOUT = 30.seconds
