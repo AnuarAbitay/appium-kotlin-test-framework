@@ -17,13 +17,10 @@ object MobileSessionHolder {
     fun get(): MobileSession {
         return currentSession.get()
             ?: error(
-                "Mobile session has not been initialized " +
-                        "for the current thread"
+                "No mobile session in this thread. Pages work only inside a test " +
+                        "and its @BeforeEach/@AfterEach, in the test's own thread: " +
+                        "not in @BeforeAll/@AfterAll, coroutines or other threads"
             )
-    }
-
-    fun getOrNull(): MobileSession? {
-        return currentSession.get()
     }
 
     fun isInitialized(): Boolean {
