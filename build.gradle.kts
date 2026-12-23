@@ -53,6 +53,9 @@ tasks.test {
 
     // The mobile extension must not attach to unit tests.
     systemProperty("junit.jupiter.extensions.autodetection.enabled", "false")
+
+    // Unit tests of the framework stay out of the report of device tests.
+    systemProperty("allure.results.directory", "build/allure-results-unit")
 }
 
 // src/mobileTest: tests that run on devices. Run with ./gradlew mobileTest;
@@ -80,6 +83,19 @@ testing {
                     // Results depend on devices and the app build, not only on sources:
                     // never let Gradle skip a run as UP-TO-DATE.
                     outputs.upToDateWhen { false }
+
+                    // Each run starts a fresh report: results of earlier runs would mix in.
+                    // Retries run inside the same task, so their results stay.
+                    doFirst { delete(layout.buildDirectory.dir("allure-results")) }
+
+                    // -D on the ./gradlew command line stays in Gradle: pass the framework's
+                    // settings on to the test JVM, as config.properties promises.
+                    val frameworkSettings = listOf("framework.", "appium.js.path", "android.app.path", "ios.")
+                    systemProperties(
+                        System.getProperties()
+                            .mapKeys { it.key.toString() }
+                            .filterKeys { key -> frameworkSettings.any(key::startsWith) }
+                    )
 
                     // Device hiccups make mobile tests flaky: rerun failures,
                     // a test that passes on retry counts as passed.
