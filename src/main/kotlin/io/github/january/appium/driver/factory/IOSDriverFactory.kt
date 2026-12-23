@@ -15,32 +15,9 @@ class IOSDriverFactory(
         device: IOSDevice,
         appLanguage: AppLanguage
     ): IOSDriver {
-        serverManager.ensureServerRunning(device)
-
-        serverManager.waitForServerReady(device)
-
         val options = optionsFactory.create(device, appLanguage)
-        val serverUrl = serverManager.getServerUrlForDevice(device)
 
-        val driver = try {
-            IOSDriver(
-                serverUrl,
-                options
-            )
-        } catch (exception: Exception) {
-            // Selenium adds host and build info after the first line.
-            val reason = exception.message?.lineSequence()?.firstOrNull()
-
-            throw IllegalStateException(
-                "Failed to create iOS driver " +
-                        "for device '${device.id}' " +
-                        "using Appium server '$serverUrl': $reason",
-                exception
-            )
-        }
-
-        optionsFactory.markWdaBuilt(device)
-
-        return driver
+        return startSession(device, serverManager) { serverUrl -> IOSDriver(serverUrl, options) }
+            .also { optionsFactory.markWdaBuilt(device) }
     }
 }

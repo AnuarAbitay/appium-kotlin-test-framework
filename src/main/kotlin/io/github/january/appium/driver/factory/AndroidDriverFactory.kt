@@ -17,24 +17,16 @@ class AndroidDriverFactory(
         device: AndroidDevice,
         appLanguage: AppLanguage
     ): AndroidDriver {
-        serverManager.ensureServerRunning(device)
-
         if (device.isEmulator) {
             // An emulator can crash or drop out of ADB between tests
             // (a restarted ADB server): check it before the session.
             emulatorManager.waitForAvdReady(device.udid)
         }
 
-        serverManager.waitForServerReady(device)
-
         val options = optionsFactory.create(device, appLanguage)
-        val serverUrl = serverManager.getServerUrlForDevice(device)
 
-        val driver = try {
-            AndroidDriver(
-                serverUrl,
-                options
-            ).apply {
+        return startSession(device, serverManager) { serverUrl ->
+            AndroidDriver(serverUrl, options).apply {
                 try {
                     setSettings(SESSION_SETTINGS)
                 } catch (exception: Exception) {
@@ -42,21 +34,7 @@ class AndroidDriverFactory(
                     throw exception
                 }
             }
-        } catch (exception: Exception) {
-            // Selenium adds host and build info after the first line.
-            val reason = exception.message?.lineSequence()?.firstOrNull()
-
-            throw IllegalStateException(
-                "Failed to create Android driver " +
-                        "for device '${device.id}' " +
-                        "using Appium server '$serverUrl': $reason",
-                exception
-            )
-        }
-
-        optionsFactory.markAppInstalled(device)
-
-        return driver
+        }.also { optionsFactory.markAppInstalled(device) }
     }
 
     private companion object {
