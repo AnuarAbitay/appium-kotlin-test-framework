@@ -61,18 +61,28 @@ testing {
             useJUnitJupiter("5.13.4")
 
             dependencies {
+                // The framework itself: pages, MobileSuite, the JUnit extension.
+                implementation(project())
                 // @Suite classes with @BeforeSuite / @AfterSuite.
                 runtimeOnly("org.junit.platform:junit-platform-suite-engine")
             }
 
             targets.all {
                 testTask.configure {
+                    // Run tests only through @Suite classes: a test class run on its own
+                    // has no @BeforeSuite, so it has no devices and always fails.
+                    useJUnitPlatform {
+                        includeEngines("junit-platform-suite")
+                    }
+
                     // Results depend on devices and the app build, not only on sources:
                     // never let Gradle skip a run as UP-TO-DATE.
                     outputs.upToDateWhen { false }
 
                     // Device hiccups make mobile tests flaky: rerun failures,
                     // a test that passes on retry counts as passed.
+                    // Every retry round runs the @Suite again: devices boot and Appium starts
+                    // anew (~2 min on Android), the failed tests rerun on clean devices.
                     retry {
                         maxRetries.set(2)
                         failOnPassedAfterRetry.set(false)

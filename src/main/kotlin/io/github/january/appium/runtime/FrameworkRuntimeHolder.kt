@@ -34,10 +34,6 @@ object FrameworkRuntimeHolder {
         return currentRuntime
     }
 
-    fun isInitialized(): Boolean {
-        return currentRuntime != null
-    }
-
     fun clear() {
         synchronized(lifecycleLock) {
             currentRuntime = null

@@ -24,6 +24,7 @@ class FrameworkRuntime private constructor(
     val devicePool: DevicePool,
     val serverManager: AppiumServerManager,
     val driverManager: DriverManager,
+    private val isAndroidRun: Boolean,
     private val emulatorManager: AndroidEmulatorManager,
     private val simulatorManager: IOSSimulatorManager
 ) {
@@ -52,7 +53,7 @@ class FrameworkRuntime private constructor(
 
                 logger.info { "Runtime started" }
             } catch (startException: Exception) {
-                cleanupAfterFailedStart(startException)
+                cleanup().forEach(startException::addSuppressed)
 
                 state = State.STOPPED
 
@@ -72,35 +73,7 @@ class FrameworkRuntime private constructor(
 
             logger.info { "Stop runtime" }
 
-            val failures = mutableListOf<Throwable>()
-
-            runCleanupStep(
-                failures = failures,
-                stepName = "quit mobile drivers"
-            ) {
-                driverManager.quitAllDrivers()
-            }
-
-            runCleanupStep(
-                failures = failures,
-                stepName = "stop Appium servers"
-            ) {
-                serverManager.stopAllServers()
-            }
-
-            runCleanupStep(
-                failures = failures,
-                stepName = "shutdown mobile devices"
-            ) {
-                shutdownDevices()
-            }
-
-            runCleanupStep(
-                failures = failures,
-                stepName = "clear DevicePool"
-            ) {
-                devicePool.clear()
-            }
+            val failures = cleanup()
 
             state = State.STOPPED
 
@@ -124,57 +97,31 @@ class FrameworkRuntime private constructor(
     }
 
     private fun bootDevices() {
-        when {
-            devices.all(Device::isAndroid) -> {
-                emulatorManager.bootEmulators(devices)
-            }
-
-            devices.all(Device::isIos) -> {
-                simulatorManager.bootSimulators(devices)
-            }
-
-            else -> error(
-                "Devices from different platforms cannot be started " +
-                        "in the same runtime"
-            )
+        if (isAndroidRun) {
+            emulatorManager.bootEmulators(devices)
+        } else {
+            simulatorManager.bootSimulators(devices)
         }
     }
 
     private fun shutdownDevices() {
-        when {
-            devices.all(Device::isAndroid) -> {
-                emulatorManager.shutdownEmulators(devices)
-            }
-
-            devices.all(Device::isIos) -> {
-                simulatorManager.shutdownSimulators(devices)
-            }
-
-            else -> error(
-                "Devices from different platforms cannot be stopped " +
-                        "in the same runtime"
-            )
+        if (isAndroidRun) {
+            emulatorManager.shutdownEmulators(devices)
+        } else {
+            simulatorManager.shutdownSimulators(devices)
         }
     }
 
-    private fun cleanupAfterFailedStart(
-        startException: Exception
-    ) {
-        runCatching {
-            driverManager.quitAllDrivers()
-        }.exceptionOrNull()?.let(startException::addSuppressed)
+    /** Runs every cleanup step even if some fail; returns their failures. */
+    private fun cleanup(): List<Throwable> {
+        val failures = mutableListOf<Throwable>()
 
-        runCatching {
-            serverManager.stopAllServers()
-        }.exceptionOrNull()?.let(startException::addSuppressed)
+        runCleanupStep(failures, "quit mobile drivers") { driverManager.quitAllDrivers() }
+        runCleanupStep(failures, "stop Appium servers") { serverManager.stopAllServers() }
+        runCleanupStep(failures, "shutdown mobile devices") { shutdownDevices() }
+        runCleanupStep(failures, "clear DevicePool") { devicePool.clear() }
 
-        runCatching {
-            shutdownDevices()
-        }.exceptionOrNull()?.let(startException::addSuppressed)
-
-        runCatching {
-            devicePool.clear()
-        }.exceptionOrNull()?.let(startException::addSuppressed)
+        return failures
     }
 
     private fun runCleanupStep(
@@ -210,7 +157,7 @@ class FrameworkRuntime private constructor(
                 requestedIds = deviceIds
             )
 
-            validateSinglePlatform(selectedDevices)
+            val isAndroidRun = requireSinglePlatform(selectedDevices)
 
             DeviceConfigValidator.validate(
                 DeviceConfig(devices = selectedDevices)
@@ -232,12 +179,19 @@ class FrameworkRuntime private constructor(
                 headless = config.emulatorHeadless
             )
 
-            val driverManager = createDriverManager(
-                config = config,
-                devices = selectedDevices,
-                serverManager = serverManager,
-                emulatorManager = emulatorManager
-            )
+            val driverManager = if (isAndroidRun) {
+                createAndroidDriverManager(
+                    config = config,
+                    serverManager = serverManager,
+                    emulatorManager = emulatorManager
+                )
+            } else {
+                createIosDriverManager(
+                    config = config,
+                    devices = selectedDevices,
+                    serverManager = serverManager
+                )
+            }
 
             return FrameworkRuntime(
                 config = config,
@@ -245,6 +199,7 @@ class FrameworkRuntime private constructor(
                 devicePool = devicePool,
                 serverManager = serverManager,
                 driverManager = driverManager,
+                isAndroidRun = isAndroidRun,
                 emulatorManager = emulatorManager,
                 simulatorManager = IOSSimulatorManager()
             )
@@ -295,9 +250,10 @@ class FrameworkRuntime private constructor(
             }
         }
 
-        private fun validateSinglePlatform(
+        /** Fails on a mix of platforms; returns true for an Android run. */
+        private fun requireSinglePlatform(
             devices: List<Device>
-        ) {
+        ): Boolean {
             val isAndroidRun = devices.all(Device::isAndroid)
             val isIosRun = devices.all(Device::isIos)
 
@@ -309,35 +265,8 @@ class FrameworkRuntime private constructor(
                 "Devices from different platforms cannot be used " +
                         "in the same run: $configuredPlatforms"
             }
-        }
 
-        private fun createDriverManager(
-            config: FrameworkConfig,
-            devices: List<Device>,
-            serverManager: AppiumServerManager,
-            emulatorManager: AndroidEmulatorManager
-        ): DriverManager {
-            return when {
-                devices.all(Device::isAndroid) -> {
-                    createAndroidDriverManager(
-                        config = config,
-                        serverManager = serverManager,
-                        emulatorManager = emulatorManager
-                    )
-                }
-
-                devices.all(Device::isIos) -> {
-                    createIosDriverManager(
-                        config = config,
-                        devices = devices,
-                        serverManager = serverManager
-                    )
-                }
-
-                else -> error(
-                    "Unable to determine platform for selected devices"
-                )
-            }
+            return isAndroidRun
         }
 
         private fun createAndroidDriverManager(
