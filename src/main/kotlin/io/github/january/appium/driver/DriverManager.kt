@@ -10,6 +10,7 @@ import io.github.january.appium.driver.factory.IOSDriverFactory
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Semaphore
 import org.apache.logging.log4j.kotlin.logger
+import kotlin.time.Duration.Companion.seconds
 
 class DriverManager private constructor(
     private val platformName: String,
@@ -35,42 +36,17 @@ class DriverManager private constructor(
                     "'${device.platformName}'"
         }
 
-        drivers[device.id]?.let { existingDriver ->
-            return existingDriver
+        // DevicePool gives a device to one test at a time and every test
+        // quits its session: a session here means that broke somewhere.
+        check(!drivers.containsKey(device.id)) {
+            "Device '${device.id}' already has a session: " +
+                    "quit it before starting another one"
         }
 
-        val createdDriver = createDriverWithRetry(device, appLanguage)
+        val driver = createDriverWithRetry(device, appLanguage)
+        drivers[device.id] = driver
 
-        val existingDriver = drivers.putIfAbsent(
-            device.id,
-            createdDriver
-        )
-
-        if (existingDriver != null) {
-            runCatching {
-                createdDriver.quit()
-            }
-
-            return existingDriver
-        }
-
-        return createdDriver
-    }
-
-    fun getDriverForDevice(
-        device: Device
-    ): AppiumDriver {
-        return drivers[device.id]
-            ?: error(
-                "Driver for device '${device.id}' " +
-                        "has not been created"
-            )
-    }
-
-    fun hasDriverForDevice(
-        device: Device
-    ): Boolean {
-        return drivers.containsKey(device.id)
+        return driver
     }
 
     fun quitDriverForDevice(
@@ -127,7 +103,6 @@ class DriverManager private constructor(
         appLanguage: AppLanguage
     ): AppiumDriver {
         var lastFailure: Exception? = null
-        var backoffMillis = INITIAL_BACKOFF_MILLIS
 
         repeat(MAX_ATTEMPTS) { attempt ->
             sessionStartPermits.acquire()
@@ -149,9 +124,8 @@ class DriverManager private constructor(
             }
 
             if (attempt < MAX_ATTEMPTS - 1) {
-                Thread.sleep(backoffMillis)
-                backoffMillis = (backoffMillis * 2)
-                    .coerceAtMost(MAX_BACKOFF_MILLIS)
+                // 5 s, then 10 s: time for a stuck WDA or UiAutomator2 server to recover.
+                Thread.sleep((RETRY_PAUSE * (attempt + 1)).inWholeMilliseconds)
             }
         }
 
@@ -164,10 +138,12 @@ class DriverManager private constructor(
 
     companion object {
 
+        // Limits only session starts: started tests still run in parallel.
+        // Not tied to junit parallelism: raise it only on a host that can
+        // build WDA or install the app on more devices at once.
         private const val MAX_PARALLEL_SESSION_STARTS = 2
         private const val MAX_ATTEMPTS = 3
-        private const val INITIAL_BACKOFF_MILLIS = 5_000L
-        private const val MAX_BACKOFF_MILLIS = 30_000L
+        private val RETRY_PAUSE = 5.seconds
 
         fun forAndroid(
             androidDriverFactory: AndroidDriverFactory

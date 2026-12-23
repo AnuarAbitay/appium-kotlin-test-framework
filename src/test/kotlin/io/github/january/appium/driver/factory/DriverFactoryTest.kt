@@ -9,10 +9,12 @@ import io.github.january.appium.device.data.IOSDevice
 import io.github.january.appium.device.platforms.AndroidEmulatorManager
 import io.github.january.appium.device.platforms.FakeCommands
 import io.github.january.appium.device.platforms.failed
+import io.github.january.appium.driver.FAKE_SESSION_ERROR
 import io.github.january.appium.driver.options.AndroidOptionsFactory
 import io.github.january.appium.driver.options.IOSOptionsFactory
 import io.github.january.appium.server.AppiumServerFactory
 import io.github.january.appium.server.AppiumServerManager
+import io.github.january.appium.driver.writeFakeAppium
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -28,8 +30,7 @@ import java.net.InetAddress
 import java.net.ServerSocket
 
 /**
- * Runs both factories against a fake Appium: a node script that records
- * every request and fails the first N session starts on demand.
+ * Runs both factories against a fake Appium, see [writeFakeAppium].
  * Skipped where node is not installed.
  */
 class DriverFactoryTest {
@@ -37,7 +38,7 @@ class DriverFactoryTest {
     @TempDir
     lateinit var dir: File
 
-    private val servers by lazy { AppiumServerManager(AppiumServerFactory(fakeAppium().path)) }
+    private val servers by lazy { AppiumServerManager(AppiumServerFactory(writeFakeAppium(dir).path)) }
 
     private val phone by lazy {
         AndroidDevice(
@@ -159,7 +160,7 @@ class DriverFactoryTest {
             androidFactory().createDriverForDevice(phone, AppLanguage.EN)
         }
 
-        assertTrue(REASON in error.message.orEmpty(), error.message)
+        assertTrue(FAKE_SESSION_ERROR in error.message.orEmpty(), error.message)
     }
 
     // Remark 1, iOS.
@@ -172,7 +173,7 @@ class DriverFactoryTest {
             iosFactory().createDriverForDevice(iPhone, AppLanguage.EN)
         }
 
-        assertTrue(REASON in error.message.orEmpty(), error.message)
+        assertTrue(FAKE_SESSION_ERROR in error.message.orEmpty(), error.message)
     }
 
     // Remark 4: these change how locators work, unlike Appium Inspector.
@@ -188,55 +189,10 @@ class DriverFactoryTest {
         assertNull(settings["waitForSelectorTimeout"])
     }
 
-    private fun fakeAppium(): File {
-        val script = File(dir, "fake-appium.js")
-
-        script.writeText(
-            """
-            const fs = require('fs');
-            const args = process.argv.slice(2);
-            const port = Number(args[args.indexOf('--port') + 1]);
-            const dir = '${dir.absolutePath}';
-            let sessions = 0;
-            const requested = (body) => {
-              const capabilities = JSON.parse(body).capabilities;
-              return Object.assign({}, capabilities.alwaysMatch, (capabilities.firstMatch || [])[0]);
-            };
-            require('http').createServer((request, response) => {
-              let body = '';
-              request.on('data', (chunk) => body += chunk);
-              request.on('end', () => {
-                const send = (code, value) => {
-                  response.writeHead(code, { 'Content-Type': 'application/json' });
-                  response.end(JSON.stringify({ value }));
-                };
-                if (request.url === '/status') return send(200, { ready: true });
-                const entry = { method: request.method, url: request.url, body };
-                if (request.method === 'POST' && request.url === '/session') entry.capabilities = requested(body);
-                fs.appendFileSync(dir + '/requests.log', JSON.stringify(entry) + '\n');
-                if (request.method === 'POST' && request.url === '/session') {
-                  sessions++;
-                  const failing = fs.existsSync(dir + '/fail-sessions') ? Number(fs.readFileSync(dir + '/fail-sessions', 'utf8')) : 0;
-                  if (sessions <= failing) {
-                    return send(500, { error: 'session not created', message: '$REASON', stacktrace: '' });
-                  }
-                  return send(200, { sessionId: 'session-' + sessions, capabilities: requested(body) });
-                }
-                send(200, null);
-              });
-            }).listen(port, '127.0.0.1');
-            """.trimIndent()
-        )
-
-        return script
-    }
-
     private fun freePort(): Int =
         ServerSocket(0, 50, InetAddress.getLoopbackAddress()).use { it.localPort }
 
     companion object {
-        const val REASON = "Could not find a connected Android device in 20000ms"
-
         @JvmStatic
         @BeforeAll
         fun requireNode() {
