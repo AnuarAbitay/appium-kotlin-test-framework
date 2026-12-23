@@ -9,7 +9,7 @@ import io.github.january.appium.device.platforms.AndroidEmulatorManager.AdbDevic
 import io.github.january.appium.device.platforms.AndroidEmulatorManager.AdbDeviceState.UNKNOWN
 import io.github.january.appium.device.data.AndroidDevice
 import io.github.january.appium.device.data.Device
-import io.github.january.appium.waitUntil
+import io.github.january.appium.util.waitUntil
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll

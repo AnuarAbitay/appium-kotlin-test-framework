@@ -1,4 +1,4 @@
-package io.github.january.appium
+package io.github.january.appium.util
 
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds

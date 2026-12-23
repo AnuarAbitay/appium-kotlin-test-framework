@@ -5,7 +5,7 @@ import io.github.january.appium.command.CommandRunner
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.github.january.appium.device.data.Device
 import io.github.january.appium.device.data.IOSDevice
-import io.github.january.appium.waitUntil
+import io.github.january.appium.util.waitUntil
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll

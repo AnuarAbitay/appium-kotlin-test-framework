@@ -2,7 +2,7 @@ package io.github.january.appium.server
 
 import io.appium.java_client.service.local.AppiumDriverLocalService
 import io.github.january.appium.device.data.Device
-import io.github.january.appium.waitUntil
+import io.github.january.appium.util.waitUntil
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
