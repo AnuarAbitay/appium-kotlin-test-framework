@@ -5,7 +5,9 @@ import io.appium.java_client.AppiumDriver
 import io.appium.java_client.HidesKeyboard
 import io.appium.java_client.pagefactory.AppiumFieldDecorator
 import io.github.january.appium.config.AppLanguage
+import io.github.january.appium.device.data.AndroidDevice
 import io.github.january.appium.device.data.Device
+import io.github.january.appium.device.data.IOSDevice
 import io.github.january.appium.session.MobileSessionHolder
 import org.openqa.selenium.By
 import org.openqa.selenium.NoSuchElementException
@@ -162,10 +164,9 @@ abstract class PageBase {
 
     /** Android `checked` / iOS `value` of a switch or checkbox. */
     fun isChecked(element: WebElement): Boolean {
-        val value = if (device.isAndroid) {
-            element.getAttribute("checked")
-        } else {
-            element.getAttribute("value")
+        val value = when (device) {
+            is AndroidDevice -> element.getAttribute("checked")
+            is IOSDevice -> element.getAttribute("value")
         }
 
         return value == "1" || value.equals("true", ignoreCase = true)
@@ -173,23 +174,24 @@ abstract class PageBase {
 
     /** Fails if the keyboard stays on screen, so the next click is not blamed. */
     fun hideKeyboard() {
-        if (device.isAndroid) {
+        when (device) {
             // Appium fails only when the keyboard is shown and cannot be hidden.
-            (driver as HidesKeyboard).hideKeyboard()
-            return
-        }
+            is AndroidDevice -> (driver as HidesKeyboard).hideKeyboard()
 
-        if (driver.findElements(IOS_KEYBOARD).isEmpty()) {
-            return
-        }
+            is IOSDevice -> {
+                if (driver.findElements(IOS_KEYBOARD).isEmpty()) {
+                    return
+                }
 
-        // XCUITest often cannot hide the keyboard itself:
-        // fall back to the keyboard's own dismiss button.
-        if (runCatching { (driver as HidesKeyboard).hideKeyboard() }.isFailure) {
-            driver.findElements(IOS_KEYBOARD_DISMISS_BUTTON)
-                .firstOrNull()
-                ?.click()
-                ?: error("Cannot hide the iOS keyboard: no Done or Return button on it")
+                // XCUITest often cannot hide the keyboard itself:
+                // fall back to the keyboard's own dismiss button.
+                if (runCatching { (driver as HidesKeyboard).hideKeyboard() }.isFailure) {
+                    driver.findElements(IOS_KEYBOARD_DISMISS_BUTTON)
+                        .firstOrNull()
+                        ?.click()
+                        ?: error("Cannot hide the iOS keyboard: no Done or Return button on it")
+                }
+            }
         }
     }
 
@@ -226,24 +228,26 @@ abstract class PageBase {
     }
 
     fun scroll(direction: Direction = Direction.DOWN) {
-        if (device.isAndroid) {
-            val size = driver.manage().window().size
-            // Middle 60% of the screen: avoids status and navigation bars.
-            val height = size.height * 6 / 10
+        when (device) {
+            is AndroidDevice -> {
+                val size = driver.manage().window().size
+                // Middle 60% of the screen: avoids status and navigation bars.
+                val height = size.height * 6 / 10
 
-            driver.executeScript(
-                "mobile: scrollGesture",
-                mapOf(
-                    "left" to 0,
-                    "top" to (size.height - height) / 2,
-                    "width" to size.width,
-                    "height" to height,
-                    "direction" to direction.value,
-                    "percent" to SCROLL_PERCENT
+                driver.executeScript(
+                    "mobile: scrollGesture",
+                    mapOf(
+                        "left" to 0,
+                        "top" to (size.height - height) / 2,
+                        "width" to size.width,
+                        "height" to height,
+                        "direction" to direction.value,
+                        "percent" to SCROLL_PERCENT
+                    )
                 )
-            )
-        } else {
-            driver.executeScript(
+            }
+
+            is IOSDevice -> driver.executeScript(
                 "mobile: scroll",
                 mapOf("direction" to direction.value)
             )
@@ -257,8 +261,8 @@ abstract class PageBase {
     ) {
         val elementId = (element as RemoteWebElement).id
 
-        if (device.isAndroid) {
-            driver.executeScript(
+        when (device) {
+            is AndroidDevice -> driver.executeScript(
                 "mobile: swipeGesture",
                 mapOf(
                     "elementId" to elementId,
@@ -266,8 +270,8 @@ abstract class PageBase {
                     "percent" to SWIPE_PERCENT
                 )
             )
-        } else {
-            driver.executeScript(
+
+            is IOSDevice -> driver.executeScript(
                 "mobile: swipe",
                 mapOf(
                     "elementId" to elementId,
