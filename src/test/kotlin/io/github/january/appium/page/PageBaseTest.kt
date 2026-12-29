@@ -26,7 +26,6 @@ import org.junit.jupiter.api.io.TempDir
 import org.openqa.selenium.TimeoutException
 import org.openqa.selenium.WebDriverException
 import org.openqa.selenium.WebElement
-import org.openqa.selenium.remote.RemoteWebElement
 import java.io.File
 import kotlin.time.Duration.Companion.seconds
 
@@ -171,9 +170,10 @@ class PageBaseTest {
             WINDOW
         )
 
-        val row = TestPage().scrollTo(AppiumBy.id("row"))
+        // Clicking the row shows which element came back, whatever its class.
+        TestPage().scrollTo(AppiumBy.id("row")).click()
 
-        assertEquals("new", (row as RemoteWebElement).id)
+        assertTrue(requests().any { it.endsWith("/element/new/click") }, requests().toString())
     }
 
     // Remark 3: a keyboard left on screen must not be a silent surprise.

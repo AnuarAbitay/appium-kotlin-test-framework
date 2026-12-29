@@ -19,7 +19,7 @@ val junitVersion = "5.14.5"
 
 dependencies {
     // Mobile automation
-    implementation("io.appium:java-client:10.1.1")
+    implementation("io.appium:java-client:11.1.0")
     implementation("org.seleniumhq.selenium:selenium-java:4.55.0")
 
     // devices.yml
