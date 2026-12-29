@@ -16,12 +16,17 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIf
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.extension.ExtensionContext
 import org.junit.jupiter.api.fail
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedClass
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.ValueSource
 import org.junit.platform.engine.TestExecutionResult
 import org.junit.platform.engine.discovery.DiscoverySelectors.selectClass
 import org.junit.platform.testkit.engine.EngineTestKit
@@ -92,6 +97,28 @@ class MobileTestExtensionTest {
         run(SkippedTest::class.java).assertStatistics { it.aborted(1) }
 
         assertTrue(requests().none { it.endsWith("/screenshot") }, requests().toString())
+    }
+
+    @Test
+    fun `failed BeforeEach gets a screenshot and the page source`() {
+        run(FailingSetupTest::class.java).assertStatistics { it.failed(1) }
+
+        assertTrue(requests().any { it.endsWith("/screenshot") }, requests().toString())
+        assertTrue(requests().any { it.endsWith("/source") }, requests().toString())
+        assertDeviceIsFree()
+    }
+
+    @Test
+    fun `test skipped in BeforeEach gets no screenshot`() {
+        run(SkippedSetupTest::class.java).assertStatistics { it.aborted(1) }
+
+        assertTrue(requests().none { it.endsWith("/screenshot") }, requests().toString())
+    }
+
+    @Test
+    fun `language of a parameterized class reaches its parameterized tests`() {
+        run(LanguageClassTest::class.java)
+            .assertStatistics { it.succeeded(AppLanguage.entries.size.toLong()) }
     }
 
     // Remark 3: without a runtime the error is reported once, not again as Suppressed.
@@ -178,6 +205,41 @@ class MobileTestExtensionTest {
     class SkippedTest {
         @Test
         fun test() = assumeTrue(false, "not for this device")
+    }
+
+    @EnabledIf(GATE)
+    @ExtendWith(MobileTestExtension::class)
+    class FailingSetupTest {
+        @BeforeEach
+        fun setUp(): Unit = fail("setup failed")
+
+        @Test
+        fun test() = Unit
+    }
+
+    @EnabledIf(GATE)
+    @ExtendWith(MobileTestExtension::class)
+    class SkippedSetupTest {
+        @BeforeEach
+        fun setUp() = assumeTrue(false, "not for this device")
+
+        @Test
+        fun test() = Unit
+    }
+
+    @EnabledIf(GATE)
+    @ExtendWith(MobileTestExtension::class)
+    @ParameterizedClass
+    @EnumSource(AppLanguage::class)
+    class LanguageClassTest(private val language: AppLanguage) {
+        @ParameterizedTest
+        @ValueSource(strings = ["card"])
+        fun test(payment: String) {
+            val session = MobileSessionHolder.get()
+
+            assertEquals(language, session.appLanguage)
+            assertEquals(listOf(payment, language), session.testParameters)
+        }
     }
 
     companion object {

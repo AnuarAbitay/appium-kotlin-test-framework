@@ -12,12 +12,14 @@ import org.junit.jupiter.api.extension.AfterEachCallback
 import org.junit.jupiter.api.extension.AfterTestExecutionCallback
 import org.junit.jupiter.api.extension.BeforeEachCallback
 import org.junit.jupiter.api.extension.ExtensionContext
+import org.junit.jupiter.api.extension.LifecycleMethodExecutionExceptionHandler
 import org.junit.jupiter.params.ParameterInfo
 import org.apache.logging.log4j.kotlin.logger
 import org.opentest4j.TestAbortedException
 
 class MobileTestExtension :
     BeforeEachCallback,
+    LifecycleMethodExecutionExceptionHandler,
     AfterTestExecutionCallback,
     AfterEachCallback {
 
@@ -79,15 +81,20 @@ class MobileTestExtension :
         }
     }
 
+    // A failed @BeforeEach of the test class: the test itself never runs,
+    // so afterTestExecution is not called.
+    override fun handleBeforeEachMethodExecutionException(
+        context: ExtensionContext,
+        throwable: Throwable
+    ) {
+        attachFailureState(context, throwable)
+        throw throwable
+    }
+
     // Right after the test, before its own @AfterEach:
-    // the screen still shows where the test failed. A test skipped
-    // by an assumption did not fail: it gets no attachments.
+    // the screen still shows where the test failed.
     override fun afterTestExecution(context: ExtensionContext) {
-        if (context.executionException.filter { it !is TestAbortedException }.isPresent) {
-            context.getStore(NAMESPACE)
-                .get(SESSION_KEY, MobileSession::class.java)
-                ?.let(::attachFailureState)
-        }
+        context.executionException.ifPresent { attachFailureState(context, it) }
     }
 
     override fun afterEach(context: ExtensionContext) {
@@ -142,11 +149,22 @@ class MobileTestExtension :
     private fun testParameters(
         context: ExtensionContext
     ): List<Any?> {
-        // Null for regular tests, set only inside @ParameterizedTest.
-        return ParameterInfo.get(context)
-            ?.arguments
-            ?.toList()
-            .orEmpty()
+        // ParameterInfo.get finds only the closest arguments. Walk up the contexts
+        // to also get those of an enclosing @ParameterizedClass; the test's own go first.
+        return generateSequence(context) { it.parent.orElse(null) }
+            .mapNotNull { ParameterInfo.get(it) }
+            .distinct()
+            .flatMap { it.arguments.toList() }
+            .toList()
+    }
+
+    // A test skipped by an assumption did not fail: it gets no attachments.
+    private fun attachFailureState(context: ExtensionContext, failure: Throwable) {
+        if (failure is TestAbortedException) return
+
+        context.getStore(NAMESPACE)
+            .get(SESSION_KEY, MobileSession::class.java)
+            ?.let(::attachFailureState)
     }
 
     // Best effort: a dead session must not hide the test failure,

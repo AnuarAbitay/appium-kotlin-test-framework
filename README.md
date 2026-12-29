@@ -200,7 +200,8 @@ class LoginAndroidSuite {
 
 Test classes run in parallel, two at a time by default
 (`src/main/resources/junit-platform.properties`): keep this equal to the number
-of devices in a suite.
+of devices in a suite. A test that runs longer than 10 minutes is stopped;
+the limit is in the same file, and `@Timeout` changes it for one test.
 
 ## Running
 

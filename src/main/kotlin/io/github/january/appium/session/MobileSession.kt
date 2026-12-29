@@ -9,7 +9,8 @@ data class MobileSession(
     val driver: AppiumDriver,
     // Language the app was started in: the test's AppLanguage or the run-wide one.
     val appLanguage: AppLanguage,
-    // Arguments of the current @ParameterizedTest invocation, empty otherwise.
+    // Arguments of the current @ParameterizedTest invocation, then those of
+    // the @ParameterizedClass around it. Empty for regular tests.
     // Lets pages and helpers read test data without passing it around.
     val testParameters: List<Any?> = emptyList()
 )
