@@ -7,6 +7,7 @@ import io.github.january.appium.command.CommandExecutor
 import io.github.january.appium.command.CommandRunner
 import io.github.january.appium.device.data.Device
 import org.apache.logging.log4j.kotlin.logger
+import io.github.january.appium.util.keepLog
 import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -28,8 +29,9 @@ class AppiumServerFactory(
 
     /**
      * Starts an Appium server for [device] with its log in
-     * `build/appium-logs/<id>.log`. On a restart ([keepPreviousLog]) the
-     * log of the failed server is kept as `<id>.failed-<n>.log`.
+     * `build/appium-logs/<id>.log`. A log already there is kept: as
+     * `<id>.failed-<n>.log` on a restart ([keepPreviousLog]), otherwise as
+     * `<id>.earlier-<n>.log`, the log of an earlier retry round or suite.
      */
     fun createAndStartServer(
         device: Device,
@@ -43,20 +45,10 @@ class AppiumServerFactory(
 
         val logFile = File(APPIUM_LOG_DIR, "${device.id}.log")
 
-        if (keepPreviousLog && logFile.exists()) {
-            val keptLog = generateSequence(1) { it + 1 }
-                .map { File(APPIUM_LOG_DIR, "${device.id}.failed-$it.log") }
-                .first { !it.exists() }
+        val keptLog = keepLog(logFile, if (keepPreviousLog) "failed" else "earlier")
 
-            logFile.renameTo(keptLog)
+        if (keepPreviousLog && keptLog != null) {
             logger.warn { "Log of the failed Appium server for '${device.id}': $keptLog" }
-        } else {
-            // Keep only this run in the logs.
-            APPIUM_LOG_DIR
-                .listFiles { file ->
-                    file.name == logFile.name || file.name.startsWith("${device.id}.failed-")
-                }
-                ?.forEach(File::delete)
         }
 
         logFile.absoluteFile.parentFile.mkdirs()

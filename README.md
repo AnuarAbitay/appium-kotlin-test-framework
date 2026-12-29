@@ -215,8 +215,9 @@ allure serve build/allure-results    # report of the last mobile run
 platform. `--tests` cannot do it: it filters the test classes inside every suite.
 
 A failed mobile test is retried up to two times; the whole suite starts again on
-freshly booted devices. Logs of every run are in `build/appium-logs` and
-`build/emulator-logs`.
+freshly booted devices. Logs of a run are in `build/appium-logs` and
+`build/emulator-logs`: `<id>.log` is the last round, `<id>.earlier-<n>.log` the
+rounds before it, `<id>.failed-<n>.log` an Appium server that died and was restarted.
 
 ## Example
 

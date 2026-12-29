@@ -9,6 +9,7 @@ import io.github.january.appium.device.platforms.AndroidEmulatorManager.AdbDevic
 import io.github.january.appium.device.platforms.AndroidEmulatorManager.AdbDeviceState.UNKNOWN
 import io.github.january.appium.device.data.AndroidDevice
 import io.github.january.appium.device.data.Device
+import io.github.january.appium.util.keepLog
 import io.github.january.appium.util.waitUntil
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.async
@@ -136,6 +137,7 @@ class AndroidEmulatorManager(
         logger.info { "Boot Android emulator '${device.id}' (${device.deviceName})" }
 
         val logFile = File(EMULATOR_LOG_DIR, "${device.id}.log")
+        keepLog(logFile, "earlier")
         val emulator = startEmulator(device, logFile)
         emulatorProcesses[device.id] = emulator
 

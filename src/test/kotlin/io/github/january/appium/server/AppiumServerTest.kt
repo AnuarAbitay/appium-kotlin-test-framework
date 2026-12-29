@@ -95,6 +95,28 @@ class AppiumServerTest {
         assertTrue(arguments.any { it.endsWith("appium-logs/ios-1.log") }, arguments.toString())
     }
 
+    // A retry round starts the servers again: the log of the round that failed must stay.
+    @Test
+    fun `log of an earlier start is kept`() {
+        val device = device("started-twice", freePort())
+        val manager = AppiumServerManager(AppiumServerFactory(fakeAppium().path))
+
+        try {
+            repeat(2) {
+                manager.startServersForDevices(listOf(device))
+                manager.stopAllServers()
+            }
+
+            val keptLog = File("build/appium-logs/started-twice.earlier-1.log")
+            assertTrue(keptLog.readText().startsWith("server started"), keptLog.path)
+            assertTrue(File("build/appium-logs/started-twice.log").isFile)
+        } finally {
+            manager.stopAllServers()
+            File("build/appium-logs").listFiles { file -> file.name.startsWith("started-twice.") }
+                ?.forEach(File::delete)
+        }
+    }
+
     @Test
     fun `crashed server is restarted and its log is kept`() {
         val device = device("restart-crashed", freePort())

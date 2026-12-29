@@ -59,6 +59,15 @@ tasks.test {
 
     // Unit tests of the framework stay out of the report of device tests.
     systemProperty("allure.results.directory", "build/allure-results-unit")
+
+    // And out of their logs: fake servers and emulators write build/appium-logs
+    // and build/emulator-logs of the working directory.
+    val unitWorkDir = layout.buildDirectory.dir("unit-tests")
+    workingDir = unitWorkDir.get().asFile
+    doFirst {
+        delete(unitWorkDir)
+        mkdir(unitWorkDir)
+    }
 }
 
 // src/mobileTest: tests that run on devices. Run with ./gradlew mobileTest;
@@ -91,9 +100,15 @@ testing {
                     // never let Gradle skip a run as UP-TO-DATE.
                     outputs.upToDateWhen { false }
 
-                    // Each run starts a fresh report: results of earlier runs would mix in.
-                    // Retries run inside the same task, so their results stay.
-                    doFirst { delete(layout.buildDirectory.dir("allure-results")) }
+                    // Each run starts a fresh report and fresh logs: those of earlier runs
+                    // would mix in. Retries run inside the same task, so theirs stay.
+                    doFirst {
+                        delete(
+                            layout.buildDirectory.dir("allure-results"),
+                            layout.buildDirectory.dir("appium-logs"),
+                            layout.buildDirectory.dir("emulator-logs")
+                        )
+                    }
 
                     // -D on the ./gradlew command line stays in Gradle: pass the framework's
                     // settings on to the test JVM, as config.properties promises.
