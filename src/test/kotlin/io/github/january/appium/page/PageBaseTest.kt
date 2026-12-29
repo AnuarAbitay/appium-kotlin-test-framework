@@ -147,6 +147,18 @@ class PageBaseTest {
     }
 
     @Test
+    fun `waitForText waits until the element shows the text`() {
+        routes(
+            found("total"),
+            Route("GET", "/element/total/text$", "", times = 2),
+            Route("GET", "/element/total/text$", "1 000")
+        )
+        val page = TestPage()
+
+        page.waitForText(page.element("total"), "1 000", 5.seconds)
+    }
+
+    @Test
     fun `waitForHintContains waits while there is no hint`() {
         routes(
             found("email"),

@@ -12,8 +12,8 @@ devices:
     serverPort: 4723
     systemPort: 8200
     chromedriverPort: 9515
-    appPackage: "com.example.app"
-    appActivity: "com.example.app.MainActivity"
+    appPackage: "com.wdiodemoapp"
+    appActivity: "com.wdiodemoapp.MainActivity"
 
   - id: "ios-simulator-1"
     deviceName: "iPhone 16 Pro"
@@ -23,4 +23,4 @@ devices:
     udid: "IOS_SIMULATOR_UDID"
     serverPort: 4724
     wdaLocalPort: 8100
-    bundleId: "com.example.app"
+    bundleId: "org.wdiodemoapp"

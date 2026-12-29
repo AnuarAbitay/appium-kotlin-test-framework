@@ -114,6 +114,18 @@ abstract class PageBase {
         }
     }
 
+    /** Waits until the text [element] shows is exactly [expected]. */
+    fun waitForText(
+        element: WebElement,
+        expected: String,
+        timeout: Duration = DEFAULT_TIMEOUT
+    ) {
+        waitFor(
+            ExpectedCondition { element.text == expected },
+            timeout
+        )
+    }
+
     fun attribute(element: WebElement, name: String): String {
         return waitForVisible(element).getAttribute(name)
             ?: error("Attribute '$name' is missing on element $element")

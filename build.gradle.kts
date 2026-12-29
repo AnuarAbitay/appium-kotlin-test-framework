@@ -83,6 +83,10 @@ testing {
                         includeEngines("junit-platform-suite")
                     }
 
+                    // -Psuite=DemoIosSuite runs one suite, for example one platform.
+                    // --tests cannot do it: it filters the test classes inside every suite.
+                    providers.gradleProperty("suite").orNull?.let { include("**/$it.class") }
+
                     // Results depend on devices and the app build, not only on sources:
                     // never let Gradle skip a run as UP-TO-DATE.
                     outputs.upToDateWhen { false }

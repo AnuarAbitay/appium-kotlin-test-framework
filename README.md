@@ -211,9 +211,31 @@ the limit is in the same file, and `@Timeout` changes it for one test.
 allure serve build/allure-results    # report of the last mobile run
 ```
 
+`./gradlew mobileTest -Psuite=DemoIosSuite` runs one suite, for example one
+platform. `--tests` cannot do it: it filters the test classes inside every suite.
+
 A failed mobile test is retried up to two times; the whole suite starts again on
 freshly booted devices. Logs of every run are in `build/appium-logs` and
 `build/emulator-logs`.
+
+## Example
+
+`src/mobileTest/kotlin/demo` tests the
+[WebdriverIO native demo app](https://github.com/webdriverio/native-demo-app),
+one React Native app for both platforms: three pages, tests of its Forms and
+Login tabs and a suite per platform.
+
+1. Download `android.wdio.native.app.v2.2.0.apk` and
+   `ios.simulator.wdio.native.app.v2.2.0.zip` from the
+   [v2.2.0 release](https://github.com/webdriverio/native-demo-app/releases/tag/v2.2.0)
+   and unzip the second one.
+2. Point `ANDROID_APP_PATH` and `IOS_SIMULATOR_APP_PATH` at them.
+3. In `devices.yml` set the AVD name for Android, and the simulator name,
+   iOS version and UDID for iOS. The app ids there already belong to the demo app.
+4. Run `./gradlew mobileTest -Psuite=DemoAndroidSuite` or
+   `./gradlew mobileTest -Psuite=DemoIosSuite`.
+
+The Android emulator starts with `-wipe-data`: keep a separate AVD for tests.
 
 ## Tests of the framework
 
