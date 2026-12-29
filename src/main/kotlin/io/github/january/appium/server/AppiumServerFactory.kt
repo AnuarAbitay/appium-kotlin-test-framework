@@ -79,7 +79,7 @@ class AppiumServerFactory(
 
             return service
         } catch (exception: Exception) {
-            runCatching {
+            val _ = runCatching {
                 service.stop()
             }
 

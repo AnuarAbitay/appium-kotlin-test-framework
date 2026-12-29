@@ -46,7 +46,7 @@ object CommandExecutor : CommandRunner {
             val output = StringWriter()
 
             val outputThread = Thread.startVirtualThread {
-                runCatching {
+                val _ = runCatching {
                     process.inputStream
                         .bufferedReader()
                         .use { reader -> reader.copyTo(output) }

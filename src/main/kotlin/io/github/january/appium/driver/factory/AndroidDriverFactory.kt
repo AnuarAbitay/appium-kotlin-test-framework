@@ -30,7 +30,7 @@ class AndroidDriverFactory(
                 try {
                     setSettings(SESSION_SETTINGS)
                 } catch (exception: Exception) {
-                    runCatching(::quit)
+                    val _ = runCatching(::quit)
                     throw exception
                 }
             }

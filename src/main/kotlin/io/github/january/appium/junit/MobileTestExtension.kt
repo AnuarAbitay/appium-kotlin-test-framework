@@ -11,7 +11,7 @@ import org.junit.jupiter.api.extension.AfterEachCallback
 import org.junit.jupiter.api.extension.AfterTestExecutionCallback
 import org.junit.jupiter.api.extension.BeforeEachCallback
 import org.junit.jupiter.api.extension.ExtensionContext
-import org.junit.jupiter.params.support.ParameterInfo
+import org.junit.jupiter.params.ParameterInfo
 import org.apache.logging.log4j.kotlin.logger
 import org.opentest4j.TestAbortedException
 
@@ -151,7 +151,7 @@ class MobileTestExtension :
     // Best effort: a dead session must not hide the test failure,
     // and a failed screenshot must not cost the page source.
     private fun attachFailureState(session: MobileSession) {
-        runCatching {
+        val _ = runCatching {
             val screenshot = session.driver
                 .getScreenshotAs(OutputType.BYTES)
 
@@ -164,7 +164,7 @@ class MobileTestExtension :
         }
 
         // The element tree: shows why a locator found nothing.
-        runCatching {
+        val _ = runCatching {
             Allure.addAttachment(
                 "Page source on failure (${session.device.id})",
                 "text/xml",
