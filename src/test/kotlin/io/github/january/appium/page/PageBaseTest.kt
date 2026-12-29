@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import io.appium.java_client.AppiumBy
 import io.appium.java_client.android.AndroidDriver
 import io.appium.java_client.android.options.UiAutomator2Options
+import io.appium.java_client.pagefactory.AndroidFindBy
 import io.github.january.appium.config.AppLanguage
 import io.github.january.appium.server.AppiumServerFactory
 import io.github.january.appium.server.AppiumServerManager
@@ -36,6 +37,9 @@ import kotlin.time.Duration.Companion.seconds
 class PageBaseTest {
 
     private class TestPage : PageBase() {
+        @AndroidFindBy(id = "card")
+        lateinit var card: WebElement
+
         fun element(id: String): WebElement = driver.findElement(AppiumBy.id(id))
     }
 
@@ -100,6 +104,32 @@ class PageBaseTest {
         assertEquals(400, gesture["top"].asInt())
         assertEquals(1200, gesture["height"].asInt())
         assertEquals("down", gesture["direction"].asText())
+    }
+
+    @Test
+    fun `swipe on Android swipes over the element`() {
+        routes(found("card"))
+        val page = TestPage()
+
+        page.swipe(page.element("card"), PageBase.Direction.LEFT)
+
+        val gesture = scripts().single { it["script"].asText() == "mobile: swipeGesture" }["args"][0]
+        assertEquals("card", gesture["elementId"][W3C_ELEMENT].asText())
+        assertEquals("left", gesture["direction"].asText())
+        assertEquals(0.8, gesture["percent"].asDouble())
+    }
+
+    // A page field is a proxy that finds its element on use, not the element itself.
+    @Test
+    fun `swipe works on a page field`() {
+        routes(found("card"))
+        val page = TestPage()
+
+        page.swipe(page.card, PageBase.Direction.RIGHT)
+
+        val gesture = scripts().single { it["script"].asText() == "mobile: swipeGesture" }["args"][0]
+        assertEquals("card", gesture["elementId"][W3C_ELEMENT].asText())
+        assertEquals("right", gesture["direction"].asText())
     }
 
     // Remark 1: Selenium asks for CSS when the attribute is empty,

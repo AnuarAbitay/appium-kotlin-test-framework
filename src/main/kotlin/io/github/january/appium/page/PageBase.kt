@@ -13,7 +13,6 @@ import org.openqa.selenium.By
 import org.openqa.selenium.NoSuchElementException
 import org.openqa.selenium.StaleElementReferenceException
 import org.openqa.selenium.WebElement
-import org.openqa.selenium.remote.RemoteWebElement
 import org.openqa.selenium.support.PageFactory
 import org.openqa.selenium.support.ui.ExpectedCondition
 import org.openqa.selenium.support.ui.ExpectedConditions
@@ -259,13 +258,14 @@ abstract class PageBase {
         element: WebElement,
         direction: Direction = Direction.LEFT
     ) {
-        val elementId = (element as RemoteWebElement).id
-
+        // The element itself, not its id: Selenium sends it as an element
+        // reference, which both drivers accept as elementId. No cast needed,
+        // so a page field (a proxy) works as well as a found element.
         when (device) {
             is AndroidDevice -> driver.executeScript(
                 "mobile: swipeGesture",
                 mapOf(
-                    "elementId" to elementId,
+                    "elementId" to element,
                     "direction" to direction.value,
                     "percent" to SWIPE_PERCENT
                 )
@@ -274,7 +274,7 @@ abstract class PageBase {
             is IOSDevice -> driver.executeScript(
                 "mobile: swipe",
                 mapOf(
-                    "elementId" to elementId,
+                    "elementId" to element,
                     "direction" to direction.value
                 )
             )
