@@ -44,6 +44,11 @@ class MobileTestExtension :
         logger.info { "Test '${context.displayName}' runs on '${device.id}'" }
 
         try {
+            // The same test in an Android and an iOS suite looks alike in the report.
+            Allure.parameter("platform", "${device.platformName} ${device.platformVersion}")
+            // Which device of the pool ran the test is chance: kept out of the test's history.
+            Allure.parameter("device", "${device.deviceName} (${device.id})", true)
+
             val driver = runtime.driverManager
                 .createDriverForDevice(device, appLanguage)
 

@@ -14,8 +14,8 @@ describes what the user does in the app.
 - **One Appium server per device**, started and stopped by the framework, with a
   log file per device. A server that dies during a run is restarted.
 - **Retries** of failed tests on freshly booted devices.
-- **Allure report** with a screenshot and the page source (element tree) taken
-  at the moment a test fails.
+- **Allure report** with the platform and the device of every test, and a
+  screenshot and the page source (element tree) taken at the moment a test fails.
 - **App language** (EN, RU, KK) for the whole run or per test.
 - **Page Objects** with waits, scrolling, swipes and keyboard handling that work
   the same on both platforms.
