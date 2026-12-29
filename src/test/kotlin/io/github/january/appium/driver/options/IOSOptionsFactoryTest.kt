@@ -114,11 +114,15 @@ class IOSOptionsFactoryTest {
         assertNotEquals(true, options.cap("useNewWDA"))
     }
 
-    // Remark 3: isHeadless works only when Appium itself boots the simulator.
+    // Remark 3: without isHeadless Appium restarts the simulator the
+    // framework booted, to open its window.
     @Test
-    fun `no isHeadless, the framework boots simulators itself`() {
-        val options = factory().create(simulator, AppLanguage.EN)
+    fun `simulators are headless unless the window is asked for`() {
+        val headless = factory().create(simulator, AppLanguage.EN)
+        val withWindow = IOSOptionsFactory(app("Simulator.app").path, "", simulatorHeadless = false)
+            .create(simulator, AppLanguage.EN)
 
-        assertNull(options.cap("isHeadless"))
+        assertEquals(true, headless.cap("isHeadless"))
+        assertEquals(false, withWindow.cap("isHeadless"))
     }
 }

@@ -112,7 +112,7 @@ at once.
 | `IOS_REAL_DEVICE_APP_PATH` | `.app` for real iPhones | required for real iPhones |
 | `FRAMEWORK_LANGUAGE` | App language: `EN`, `RU` or `KK` | `RU` |
 | `DEVICE_WAIT_TIMEOUT` | How long a test waits for a free device | `15m` |
-| `EMULATOR_HEADLESS` | Android emulator without a window | `true` |
+| `EMULATOR_HEADLESS` | Android emulator and iOS simulator without a window | `true` |
 
 Every setting can also be given as an environment variable with the same name,
 or as `-D` on the command line, for example

@@ -302,7 +302,8 @@ class FrameworkRuntime private constructor(
 
             val optionsFactory = IOSOptionsFactory(
                 simulatorAppPath = simulatorAppPath,
-                realDeviceAppPath = realDeviceAppPath
+                realDeviceAppPath = realDeviceAppPath,
+                simulatorHeadless = config.emulatorHeadless
             )
 
             val driverFactory = IOSDriverFactory(

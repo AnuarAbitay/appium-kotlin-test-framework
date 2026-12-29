@@ -16,7 +16,7 @@ data class FrameworkConfig(
     // How long a test waits for a free device before it fails.
     val deviceWaitTimeout: Duration = DEFAULT_DEVICE_WAIT_TIMEOUT,
 
-    // Android emulators without a window, as on CI. false shows the window.
+    // Emulators and simulators without a window, as on CI. false shows the window.
     val emulatorHeadless: Boolean = true
 ) {
 

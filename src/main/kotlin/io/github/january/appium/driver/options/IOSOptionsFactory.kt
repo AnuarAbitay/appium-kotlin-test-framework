@@ -9,7 +9,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 class IOSOptionsFactory(
     simulatorAppPath: String,
-    realDeviceAppPath: String
+    realDeviceAppPath: String,
+    private val simulatorHeadless: Boolean = true
 ) {
 
     private val simulatorApp = findApp(simulatorAppPath, SIMULATOR)
@@ -52,6 +53,9 @@ class IOSOptionsFactory(
             // Animated apps are never "idle": do not wait for it.
             .setWaitForQuiescence(false)
             .setNewCommandTimeout(NEW_COMMAND_TIMEOUT)
+            // At the default 60 keys a second the keyboard drops a letter while
+            // it switches case after a capital one: "Mobile" arrives as "Mbile".
+            .setMaxTypingFrequency(MAX_TYPING_FREQUENCY)
 
         if (device.isEmulator) {
             applySimulatorOptions(options, device)
@@ -74,6 +78,10 @@ class IOSOptionsFactory(
         device: IOSDevice
     ) {
         options
+            // The framework boots simulators without a window. Unless told
+            // so, Appium restarts the simulator to show one: where it cannot
+            // see its own window (Xcode 27 DeviceHub), on every session.
+            .setIsHeadless(simulatorHeadless)
             .setReduceMotion(true)
             // System alerts (permissions, notifications) would block taps.
             .setAutoAcceptAlerts(true)
@@ -157,6 +165,8 @@ class IOSOptionsFactory(
             Duration.ofMinutes(30)
 
         const val WDA_STARTUP_RETRIES = 3
+
+        const val MAX_TYPING_FREQUENCY = 20
 
         val WDA_STARTUP_RETRY_INTERVAL: Duration =
             Duration.ofSeconds(10)
