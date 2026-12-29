@@ -13,7 +13,6 @@ data class FrameworkConfig(
 
     val language: AppLanguage = AppLanguage.DEFAULT,
 
-
     // How long a test waits for a free device before it fails.
     val deviceWaitTimeout: Duration = DEFAULT_DEVICE_WAIT_TIMEOUT,
 

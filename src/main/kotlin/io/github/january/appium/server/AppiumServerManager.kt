@@ -162,7 +162,7 @@ class AppiumServerManager(
         return getServerForDevice(device).url
     }
 
-    fun isServerRunningForDevice(
+    internal fun isServerRunningForDevice(
         device: Device
     ): Boolean {
         return servers[device.id]?.isRunning == true
