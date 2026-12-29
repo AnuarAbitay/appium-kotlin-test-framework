@@ -211,6 +211,15 @@ class DeviceConfigTest {
     }
 
     @Test
+    fun `avd port outside the ADB range is rejected`() {
+        val error = assertThrows<IllegalArgumentException> {
+            validate(androidEmulator.copy(avdPort = 5600, udid = "emulator-5600"))
+        }
+
+        assertTrue("must be between 5554 and 5584" in error.message.orEmpty(), error.message)
+    }
+
+    @Test
     fun `emulator without avd port is rejected`() {
         val error = assertThrows<IllegalArgumentException> {
             validate(androidEmulator.copy(avdPort = null))

@@ -85,11 +85,11 @@ object DeviceConfigValidator {
             return
         }
 
-        checkPort(device.id, "avdPort", avdPort)
-
-        expect(avdPort < 65535) {
-            "avdPort=$avdPort is invalid for Android emulator " +
-                    "'${device.id}' because port ${avdPort + 1} is also required"
+        // A restarted ADB server finds emulators at once only on these ports;
+        // others drop out of ADB for seconds and fail a running test.
+        expect(avdPort in AVD_PORTS) {
+            "avdPort=$avdPort must be between ${AVD_PORTS.first} and ${AVD_PORTS.last} " +
+                    "for Android emulator '${device.id}': ADB finds emulators only there"
         }
 
         expect(avdPort % 2 == 0) {
@@ -180,6 +180,8 @@ object DeviceConfigValidator {
             add(problem())
         }
     }
+
+    private val AVD_PORTS = 5554..5584
 
     private data class PortUsage(
         val port: Int,

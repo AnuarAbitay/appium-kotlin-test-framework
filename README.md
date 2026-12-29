@@ -78,7 +78,7 @@ devices:
     deviceName: "Pixel_9"          # for an emulator: the AVD name
     platformVersion: "15"
     isEmulator: true
-    avdPort: 5554                  # emulators only
+    avdPort: 5554                  # emulators only: even, 5554-5584
     udid: "emulator-5554"
     serverPort: 4723               # Appium server of this device
     systemPort: 8200
