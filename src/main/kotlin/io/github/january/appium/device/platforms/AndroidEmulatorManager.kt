@@ -66,9 +66,9 @@ class AndroidEmulatorManager(
     fun shutdownEmulators(
         devices: List<Device>
     ) = runBlocking {
-        val androidEmulators = devices.filter { device ->
-            device.isAndroid && device.isEmulator
-        }
+        val androidEmulators = devices
+            .filterIsInstance<AndroidDevice>()
+            .filter(Device::isEmulator)
 
         shutdownEmulatorsInternal(androidEmulators)
     }
