@@ -1,7 +1,7 @@
 # Appium Kotlin Test Framework
 
 A framework for mobile UI tests on Android and iOS, written in Kotlin on top of
-Appium and JUnit 5. It takes care of everything around a test: devices,
+Appium and JUnit 6. It takes care of everything around a test: devices,
 Appium servers, sessions, parallel runs, retries and reports, so a test only
 describes what the user does in the app.
 
@@ -23,7 +23,7 @@ describes what the user does in the app.
 
 ## Stack
 
-Kotlin, JUnit 5 (Jupiter and Platform Suite), Appium java-client, Selenium,
+Kotlin, JUnit 6 (Jupiter and Platform Suite), Appium java-client, Selenium,
 Allure, Gradle, log4j2.
 
 ## How it works

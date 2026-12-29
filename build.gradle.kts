@@ -15,7 +15,7 @@ kotlin {
 }
 
 // One JUnit version for the framework and both test suites.
-val junitVersion = "5.14.5"
+val junitVersion = "6.1.3"
 
 dependencies {
     // Mobile automation
@@ -34,7 +34,7 @@ dependencies {
     implementation("org.junit.jupiter:junit-jupiter-params")
 
     // Reporting: results in build/allure-results, screenshots on failure
-    implementation("io.qameta.allure:allure-junit5:2.35.6")
+    implementation("io.qameta.allure:allure-jupiter:3.2.0")
 
     // Logging: log4j2 for the framework, SLF4J bridge for Appium and Selenium
     implementation("org.apache.logging.log4j:log4j-api-kotlin:1.5.0")

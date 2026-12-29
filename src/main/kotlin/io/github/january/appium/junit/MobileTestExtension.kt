@@ -6,6 +6,7 @@ import io.github.january.appium.runtime.FrameworkRuntimeHolder
 import io.github.january.appium.session.MobileSession
 import io.github.january.appium.session.MobileSessionHolder
 import io.qameta.allure.Allure
+import io.qameta.allure.AttachmentOptions
 import org.openqa.selenium.OutputType
 import org.junit.jupiter.api.extension.AfterEachCallback
 import org.junit.jupiter.api.extension.AfterTestExecutionCallback
@@ -155,21 +156,21 @@ class MobileTestExtension :
             val screenshot = session.driver
                 .getScreenshotAs(OutputType.BYTES)
 
-            Allure.addAttachment(
+            Allure.attachment(
                 "Screenshot on failure (${session.device.id})",
                 "image/png",
                 screenshot.inputStream(),
-                "png"
+                AttachmentOptions.withFileExtension("png")
             )
         }
 
         // The element tree: shows why a locator found nothing.
         val _ = runCatching {
-            Allure.addAttachment(
+            Allure.attachment(
                 "Page source on failure (${session.device.id})",
                 "text/xml",
                 session.driver.pageSource,
-                "xml"
+                AttachmentOptions.withFileExtension("xml")
             )
         }
     }
