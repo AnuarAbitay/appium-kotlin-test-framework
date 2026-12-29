@@ -17,6 +17,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import org.apache.logging.log4j.kotlin.logger
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit.MILLISECONDS
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -30,6 +32,14 @@ class AndroidEmulatorManager(
     // false opens an emulator window: handy to watch a test locally.
     private val headless: Boolean = true
 ) {
+
+    /**
+     * Emulators started in this run, by device id. Shutdown stops the
+     * process when ADB cannot: `emu kill` hung, or the emulator is missing
+     * from a just-restarted ADB server. `emulator` execs into qemu, so
+     * this is the emulator process itself.
+     */
+    private val emulatorProcesses = ConcurrentHashMap<String, Process>()
 
     fun bootEmulators(
         devices: List<Device>
@@ -127,6 +137,7 @@ class AndroidEmulatorManager(
 
         val logFile = File(EMULATOR_LOG_DIR, "${device.id}.log")
         val emulator = startEmulator(device, logFile)
+        emulatorProcesses[device.id] = emulator
 
         val isReady = waitUntil(
             timeout = BOOT_TIMEOUT,
@@ -159,6 +170,36 @@ class AndroidEmulatorManager(
     }
 
     private fun shutdownEmulator(
+        device: Device
+    ) {
+        try {
+            shutdownEmulatorViaAdb(device)
+        } finally {
+            stopEmulatorProcess(device.id)
+        }
+    }
+
+    private fun stopEmulatorProcess(
+        deviceId: String
+    ) {
+        val process = emulatorProcesses.remove(deviceId)
+            ?: return
+
+        // After a clean `emu kill` the process exits by itself.
+        if (process.waitFor(PROCESS_EXIT_TIMEOUT.inWholeMilliseconds, MILLISECONDS)) {
+            return
+        }
+
+        logger.warn { "Android emulator '$deviceId' did not exit through ADB, stopping its process" }
+
+        process.destroy()
+
+        if (!process.waitFor(PROCESS_EXIT_TIMEOUT.inWholeMilliseconds, MILLISECONDS)) {
+            process.destroyForcibly()
+        }
+    }
+
+    private fun shutdownEmulatorViaAdb(
         device: Device
     ) {
         val currentState = getAdbDeviceState(device.udid)
@@ -531,6 +572,7 @@ class AndroidEmulatorManager(
         val SHUTDOWN_TIMEOUT = 30.seconds
         val SHUTDOWN_POLL_INTERVAL = 500.milliseconds
         val EMULATOR_KILL_COMMAND_TIMEOUT = 15.seconds
+        val PROCESS_EXIT_TIMEOUT = 5.seconds
 
         val EMULATOR_LOG_DIR = File("build/emulator-logs")
         const val LOG_LINES_IN_ERROR = 10

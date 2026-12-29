@@ -102,6 +102,32 @@ class AndroidEmulatorManagerTest {
         assertTrue("Unknown AVD name" in message, message)
     }
 
+    /** A just-restarted ADB server may not list a running emulator yet. */
+    @Test
+    fun `emulator missing from adb at shutdown is stopped through its process`() {
+        val process = FakeProcess(alive = true)
+        val adb = FakeAdb(listed = emptyMap(), emulatorProcess = { process })
+        val manager = AndroidEmulatorManager(adb.commands)
+
+        manager.bootEmulators(listOf(emulator))
+        adb.devices.clear()
+        manager.shutdownEmulators(listOf(emulator))
+
+        assertTrue(process.destroyed)
+    }
+
+    @Test
+    fun `emulator that ignores emu kill is stopped through its process`() {
+        val process = FakeProcess(alive = true)
+        val adb = FakeAdb(listed = emptyMap(), failing = "emu", emulatorProcess = { process })
+        val manager = AndroidEmulatorManager(adb.commands)
+
+        manager.bootEmulators(listOf(emulator))
+
+        assertThrows<IllegalStateException> { manager.shutdownEmulators(listOf(emulator)) }
+        assertTrue(process.destroyed)
+    }
+
     /** Remark 3: other devices on the machine must keep their ADB connection. */
     @Test
     fun `clean shutdown does not restart the ADB server`() {
@@ -134,7 +160,7 @@ class AndroidEmulatorManagerTest {
         private val failing: String? = null,
         emulatorProcess: () -> FakeProcess = { FakeProcess(alive = true) }
     ) {
-        private val devices = ConcurrentHashMap(listed)
+        val devices = ConcurrentHashMap(listed)
 
         val commands = FakeCommands(
             background = {

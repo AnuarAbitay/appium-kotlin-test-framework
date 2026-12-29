@@ -11,6 +11,7 @@ import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.Collections
+import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
 
 /**
@@ -48,19 +49,28 @@ fun failed(output: String = "error") = CommandResult(1, output)
 
 /**
  * A process that never runs anything: alive, or already finished with [exitCode].
- * [output] is what it "wrote" to its output file.
+ * [output] is what it "wrote" to its output file. [destroy] ends it at once.
  */
 class FakeProcess(
-    private val alive: Boolean,
+    @Volatile private var alive: Boolean,
     private val exitCode: Int = 0,
     val output: String = ""
 ) : Process() {
     override fun getOutputStream(): OutputStream = OutputStream.nullOutputStream()
     override fun getInputStream(): InputStream = InputStream.nullInputStream()
     override fun getErrorStream(): InputStream = InputStream.nullInputStream()
+    @Volatile
+    var destroyed = false
+        private set
+
     override fun waitFor(): Int = exitCode
+    override fun waitFor(timeout: Long, unit: TimeUnit): Boolean = !alive
     override fun isAlive(): Boolean = alive
-    override fun destroy() = Unit
+
+    override fun destroy() {
+        destroyed = true
+        alive = false
+    }
 
     override fun exitValue(): Int {
         if (alive) throw IllegalThreadStateException("process is still running")
