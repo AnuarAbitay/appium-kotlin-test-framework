@@ -290,24 +290,6 @@ class AndroidEmulatorManager(
             .ifBlank { "(no output)" }
     }
 
-    private fun waitUntilReady(
-        udid: String,
-        timeout: Duration,
-        pollInterval: Duration
-    ) {
-        val isReady = waitUntil(
-            timeout = timeout,
-            pollInterval = pollInterval
-        ) {
-            isDeviceReady(udid)
-        }
-
-        check(isReady) {
-            "Android emulator '$udid' was not ready within $timeout. " +
-                    "Current ADB state: ${getAdbDeviceState(udid)}"
-        }
-    }
-
     private fun isDeviceReady(
         udid: String
     ): Boolean {
