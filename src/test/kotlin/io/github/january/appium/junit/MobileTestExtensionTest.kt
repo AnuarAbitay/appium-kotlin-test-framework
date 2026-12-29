@@ -48,12 +48,15 @@ class MobileTestExtensionTest {
 
         assertTrue(requests().any { it.startsWith("DELETE /session/") }, requests().toString())
         assertTrue(requests().none { it.endsWith("/screenshot") }, requests().toString())
+        assertTrue(requests().none { it.endsWith("/source") }, requests().toString())
         assertDeviceIsFree()
     }
 
     @Test
-    fun `failed test gets a screenshot`() {
+    fun `failed test gets a screenshot and the page source`() {
         run(FailingTest::class.java).assertStatistics { it.failed(1) }
+
+        assertTrue(requests().any { it.endsWith("/source") }, requests().toString())
 
         assertTrue(requests().any { it.endsWith("/screenshot") }, requests().toString())
         assertDeviceIsFree()
@@ -70,15 +73,17 @@ class MobileTestExtensionTest {
         assertDeviceIsFree()
     }
 
-    // Remark 1: the screenshot must show the screen of the failure,
+    // Remark 1: the attachments must show the screen of the failure,
     // not the one after the test's own @AfterEach.
     @Test
-    fun `screenshot is taken before the test's own AfterEach`() {
+    fun `screenshot and page source are taken before the test's own AfterEach`() {
         run(FailingTestWithCleanup::class.java).assertStatistics { it.failed(1) }
 
         val screenshot = requests().indexOfFirst { it.endsWith("/screenshot") }
+        val source = requests().indexOfFirst { it.endsWith("/source") }
         val back = requests().indexOfFirst { it.endsWith("/back") }
         assertTrue(screenshot in 0 until back, requests().toString())
+        assertTrue(source in 0 until back, requests().toString())
     }
 
     // Remark 2: a skipped test did not fail, it needs no screenshot.

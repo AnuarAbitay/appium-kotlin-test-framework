@@ -80,12 +80,12 @@ class MobileTestExtension :
 
     // Right after the test, before its own @AfterEach:
     // the screen still shows where the test failed. A test skipped
-    // by an assumption did not fail: it gets no screenshot.
+    // by an assumption did not fail: it gets no attachments.
     override fun afterTestExecution(context: ExtensionContext) {
         if (context.executionException.filter { it !is TestAbortedException }.isPresent) {
             context.getStore(NAMESPACE)
                 .get(SESSION_KEY, MobileSession::class.java)
-                ?.let(::attachScreenshot)
+                ?.let(::attachFailureState)
         }
     }
 
@@ -148,8 +148,9 @@ class MobileTestExtension :
             .orEmpty()
     }
 
-    private fun attachScreenshot(session: MobileSession) {
-        // Best effort: a dead session must not hide the test failure.
+    // Best effort: a dead session must not hide the test failure,
+    // and a failed screenshot must not cost the page source.
+    private fun attachFailureState(session: MobileSession) {
         runCatching {
             val screenshot = session.driver
                 .getScreenshotAs(OutputType.BYTES)
@@ -159,6 +160,16 @@ class MobileTestExtension :
                 "image/png",
                 screenshot.inputStream(),
                 "png"
+            )
+        }
+
+        // The element tree: shows why a locator found nothing.
+        runCatching {
+            Allure.addAttachment(
+                "Page source on failure (${session.device.id})",
+                "text/xml",
+                session.driver.pageSource,
+                "xml"
             )
         }
     }
