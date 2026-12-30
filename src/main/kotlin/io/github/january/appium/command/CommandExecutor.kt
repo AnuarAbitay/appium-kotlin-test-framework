@@ -6,6 +6,7 @@ import io.github.january.appium.command.CommandResult.Companion.TIMEOUT_EXIT_COD
 import org.apache.logging.log4j.kotlin.logger
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.io.StringWriter
 import java.util.concurrent.TimeUnit.MILLISECONDS
 import kotlin.time.Duration
@@ -19,7 +20,7 @@ object CommandExecutor : CommandRunner {
     private val GRACE = 2.seconds
 
     /**
-     * Output is read in a separate thread while the command runs:
+     * Output is read in separate threads while the command runs:
      * a full pipe buffer (~64 KB) would block it. After the command
      * exits, the rest of the output is awaited for at most 2 s,
      * because a background child can keep the stream open.
@@ -39,19 +40,15 @@ object CommandExecutor : CommandRunner {
         logger.debug { "Run: $commandLine" }
 
         return try {
-            process = ProcessBuilder(*command)
-                .redirectErrorStream(true)
-                .start()
+            process = ProcessBuilder(*command).start()
 
             val output = StringWriter()
+            val stdout = StringWriter()
 
-            val outputThread = Thread.startVirtualThread {
-                val _ = runCatching {
-                    process.inputStream
-                        .bufferedReader()
-                        .use { reader -> reader.copyTo(output) }
-                }
-            }
+            val readers = listOf(
+                read(process.inputStream, output, stdout),
+                read(process.errorStream, output)
+            )
 
             val completed = process.waitFor(
                 timeout.inWholeMilliseconds,
@@ -61,7 +58,7 @@ object CommandExecutor : CommandRunner {
             if (!completed) {
                 stop(process)
 
-                outputThread.join(GRACE.inWholeMilliseconds)
+                awaitOutput(readers)
 
                 val partialOutput = output.toString().trim()
 
@@ -80,11 +77,12 @@ object CommandExecutor : CommandRunner {
                 )
             }
 
-            outputThread.join(GRACE.inWholeMilliseconds)
+            awaitOutput(readers)
 
             CommandResult(
                 exitCode = process.exitValue(),
-                output = output.toString().trim()
+                output = output.toString().trim(),
+                stdout = stdout.toString().trim()
             ).also { result ->
                 logger.debug { "Exit ${result.exitCode}: $commandLine" }
             }
@@ -103,6 +101,26 @@ object CommandExecutor : CommandRunner {
                 exitCode = INTERRUPTED_EXIT_CODE,
                 output = exception.message.orEmpty()
             )
+        }
+    }
+
+    /** Copies [stream] line by line: whole lines of stdout and stderr never mix in one line. */
+    private fun read(stream: InputStream, vararg into: StringWriter): Thread {
+        return Thread.startVirtualThread {
+            val _ = runCatching {
+                stream.bufferedReader().useLines { lines ->
+                    lines.forEach { line -> into.forEach { it.write(line + "\n") } }
+                }
+            }
+        }
+    }
+
+    /** At most [GRACE] for both streams together. */
+    private fun awaitOutput(readers: List<Thread>) {
+        val deadline = System.nanoTime() + GRACE.inWholeNanoseconds
+
+        readers.forEach { reader ->
+            reader.join(((deadline - System.nanoTime()) / 1_000_000).coerceAtLeast(1))
         }
     }
 

@@ -202,7 +202,8 @@ class IOSSimulatorManager(
         }
 
         // {"devices": {"<runtime>": [{"udid": ..., "state": "Booted", "isAvailable": true}]}}
-        val simulator = JSON.readTree(result.output)
+        // stdout alone: a warning of an Xcode tool on stderr is not JSON.
+        val simulator = JSON.readTree(result.stdout)
             .path("devices")
             .flatMap { runtimeDevices -> runtimeDevices }
             .firstOrNull { node -> node.path("udid").asText() == device.udid }

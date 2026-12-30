@@ -49,6 +49,14 @@ class CommandExecutorTest {
         assertTrue("err" in result.output, result.output)
     }
 
+    // Output that is parsed, such as JSON, must come without the warnings of the tool.
+    @Test
+    fun `stdout comes also alone, without stderr`() {
+        val result = CommandExecutor.execute("sh", "-c", "echo warning 1>&2; echo '{}'")
+
+        assertEquals("{}", result.stdout)
+    }
+
     /** A shell would run the second echo; ProcessBuilder must not. */
     @Test
     fun `arguments are passed as is, without a shell`() {

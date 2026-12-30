@@ -66,27 +66,40 @@ class IOSSimulatorManagerTest {
         assertTrue(simctl.commands.ran("simctl", "boot", simulator.udid))
     }
 
+    // Xcode tools print warnings on stderr now and then: the list must still be read.
+    @Test
+    fun `warning on stderr does not break the simulator list`() {
+        val simctl = FakeSimctl(state = "Shutdown", warning = "objc[1]: Class SimDevice is implemented in both")
+
+        IOSSimulatorManager(simctl.commands).bootSimulators(listOf(simulator))
+
+        assertTrue(simctl.commands.ran("simctl", "boot", simulator.udid))
+    }
+
     /**
      * A small simctl with one simulator in [state] next to another one;
-     * null means the simulator is not installed.
+     * null means the simulator is not installed. [warning] goes to stderr of the list.
      */
     private inner class FakeSimctl(
         @Volatile var state: String?,
-        private val available: Boolean = true
+        private val available: Boolean = true,
+        private val warning: String? = null
     ) {
 
         val commands = FakeCommands(respond = ::answer)
 
         private fun answer(command: List<String>): CommandResult = when {
-            "list" in command -> ok(
-                """
+            "list" in command -> {
+                val list = """
                 {"devices": {"com.apple.CoreSimulator.SimRuntime.iOS-18-0": [
                   {"udid": "E2691457-3424-4C3E-B59D-8CDA9DB5F1CB", "name": "iPhone 16",
                    "state": "Booted", "isAvailable": true}
                   ${state?.let { ", " + ourSimulator(it) } ?: ""}
                 ]}}
                 """
-            )
+
+                CommandResult(0, output = listOfNotNull(warning, list).joinToString("\n"), stdout = list)
+            }
             "shutdown" in command -> ok().also { state = "Shutdown" }
             "boot" in command -> ok().also { state = "Booted" }
             else -> ok()

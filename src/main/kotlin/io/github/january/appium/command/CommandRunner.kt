@@ -8,7 +8,7 @@ interface CommandRunner {
 
     /**
      * Runs [command] and waits for it to finish, at most [timeout].
-     * Returns the exit code and stdout and stderr together.
+     * Returns the exit code, stdout and stderr together and stdout alone.
      *
      * Does not throw on a start failure, a timeout or an interrupt:
      * they come back as negative exit codes of [CommandResult],
