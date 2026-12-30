@@ -7,9 +7,11 @@ import io.github.january.appium.device.data.Device
 import io.github.january.appium.device.data.IOSDevice
 import io.github.january.appium.driver.factory.AndroidDriverFactory
 import io.github.january.appium.driver.factory.IOSDriverFactory
+import io.github.january.appium.util.withTimeLimit
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Semaphore
 import org.apache.logging.log4j.kotlin.logger
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 class DriverManager private constructor(
@@ -56,7 +58,7 @@ class DriverManager private constructor(
             ?: return
 
         try {
-            driver.quit()
+            quit(driver, device.id)
         } catch (exception: Exception) {
             throw IllegalStateException(
                 "Failed to quit driver for device '${device.id}'",
@@ -72,7 +74,7 @@ class DriverManager private constructor(
             .toList()
             .forEach { (deviceId, driver) ->
                 try {
-                    driver.quit()
+                    quit(driver, deviceId)
                 } catch (exception: Exception) {
                     failures += IllegalStateException(
                         "Failed to quit driver for device '$deviceId'",
@@ -96,6 +98,12 @@ class DriverManager private constructor(
                 )
             }
         }
+    }
+
+    // An Appium that stopped answering must not hold the device: the next
+    // session start checks the server and restarts a dead one.
+    private fun quit(driver: AppiumDriver, deviceId: String) {
+        withTimeLimit(QUIT_TIMEOUT, "Quit of the session on '$deviceId'") { driver.quit() }
     }
 
     private fun createDriverWithRetry(
@@ -144,6 +152,7 @@ class DriverManager private constructor(
         private const val MAX_PARALLEL_SESSION_STARTS = 2
         private const val MAX_ATTEMPTS = 3
         private val RETRY_PAUSE = 5.seconds
+        private val QUIT_TIMEOUT = 1.minutes
 
         fun forAndroid(
             androidDriverFactory: AndroidDriverFactory

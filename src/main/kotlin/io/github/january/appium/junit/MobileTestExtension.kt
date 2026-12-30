@@ -5,6 +5,7 @@ import io.github.january.appium.config.FrameworkConfig
 import io.github.january.appium.runtime.FrameworkRuntimeHolder
 import io.github.january.appium.session.MobileSession
 import io.github.january.appium.session.MobileSessionHolder
+import io.github.january.appium.util.withTimeLimit
 import io.qameta.allure.Allure
 import io.qameta.allure.AttachmentOptions
 import org.openqa.selenium.OutputType
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.extension.LifecycleMethodExecutionExceptionHandler
 import org.junit.jupiter.params.ParameterInfo
 import org.apache.logging.log4j.kotlin.logger
 import org.opentest4j.TestAbortedException
+import kotlin.time.Duration.Companion.minutes
 
 class MobileTestExtension :
     BeforeEachCallback,
@@ -174,10 +176,12 @@ class MobileTestExtension :
 
     // Best effort: a dead session must not hide the test failure,
     // and a failed screenshot must not cost the page source.
+    // Each has a time limit: an Appium that stopped answering must not hold the device.
     private fun attachFailureState(session: MobileSession) {
         val _ = runCatching {
-            val screenshot = session.driver
-                .getScreenshotAs(OutputType.BYTES)
+            val screenshot = withTimeLimit(FAILURE_STATE_TIMEOUT, "Screenshot on '${session.device.id}'") {
+                session.driver.getScreenshotAs(OutputType.BYTES)
+            }
 
             Allure.attachment(
                 "Screenshot on failure (${session.device.id})",
@@ -189,10 +193,14 @@ class MobileTestExtension :
 
         // The element tree: shows why a locator found nothing.
         val _ = runCatching {
+            val pageSource = withTimeLimit(FAILURE_STATE_TIMEOUT, "Page source on '${session.device.id}'") {
+                session.driver.pageSource
+            }
+
             Allure.attachment(
                 "Page source on failure (${session.device.id})",
                 "text/xml",
-                session.driver.pageSource,
+                pageSource,
                 AttachmentOptions.withFileExtension("xml")
             )
         }
@@ -206,6 +214,9 @@ class MobileTestExtension :
             )
 
         const val SESSION_KEY = "mobile-session"
+
+        // A screenshot or the element tree of a heavy screen takes seconds.
+        val FAILURE_STATE_TIMEOUT = 1.minutes
     }
 }
 
