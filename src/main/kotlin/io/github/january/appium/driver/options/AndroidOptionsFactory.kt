@@ -41,12 +41,14 @@ class AndroidOptionsFactory(
             .setDeviceName(device.deviceName)
             .setUdid(device.udid)
 
-            // Application: wait until the launch activity is really shown.
+            // Application: wait until it is really shown. Any activity of the app
+            // counts: a launch activity that opens the next screen at once is
+            // never the one on screen, and waiting for it by name always fails.
             .setApp(appFile.path)
             .setAppPackage(device.appPackage)
             .setAppActivity(device.appActivity)
             .setAppWaitPackage(device.appPackage)
-            .setAppWaitActivity(device.appActivity)
+            .setAppWaitActivity(ANY_ACTIVITY)
             .setAppWaitForLaunch(true)
             .setAppWaitDuration(APP_WAIT_TIMEOUT)
 
@@ -99,6 +101,8 @@ class AndroidOptionsFactory(
     }
 
     private companion object {
+        const val ANY_ACTIVITY = "*"
+
         val APP_WAIT_TIMEOUT: Duration =
             Duration.ofSeconds(60)
 

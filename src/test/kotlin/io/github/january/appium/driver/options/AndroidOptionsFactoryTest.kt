@@ -39,6 +39,15 @@ class AndroidOptionsFactoryTest {
         assertTrue(error.message!!.contains("missing.apk"), error.message)
     }
 
+    // A launch activity that opens the next screen at once never stays on screen.
+    @Test
+    fun `session waits for any activity of the app, not for the launch one`() {
+        val options = factory().create(emulator, AppLanguage.EN)
+
+        assertEquals("com.example.app", options.cap("appWaitPackage"))
+        assertEquals("*", options.cap("appWaitActivity"))
+    }
+
     @Test
     fun `device fields and own helper ports go to the session`() {
         val options = factory().create(emulator, AppLanguage.EN)
@@ -48,7 +57,6 @@ class AndroidOptionsFactoryTest {
         assertEquals("emulator-5554", options.cap("udid"))
         assertEquals("com.example.app", options.cap("appPackage"))
         assertEquals(".MainActivity", options.cap("appActivity"))
-        assertEquals(".MainActivity", options.cap("appWaitActivity"))
         assertEquals(8200, options.cap("systemPort"))
         assertEquals(9515, options.cap("chromedriverPort"))
         assertEquals(File(tempDir, "app.apk").absolutePath, options.cap("app"))
