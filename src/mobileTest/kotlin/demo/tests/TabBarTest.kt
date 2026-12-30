@@ -14,22 +14,22 @@ class TabBarTest {
 
     @Test
     fun `switch stays on after a visit to another tab`() {
-        val forms = tabs.openForms()
-        forms.toggleSwitch()
-        forms.waitForSwitchHint("Click to turn the switch OFF")
+        val forms = tabs.openFormsStep()
+        forms.toggleSwitchStep()
+        forms.waitForSwitchHintStep("Click to turn the switch OFF")
 
-        tabs.openLogin()
+        tabs.openLoginStep()
 
-        assertTrue(tabs.openForms().isSwitchOn())
+        assertTrue(tabs.openFormsStep().isSwitchOnStep())
     }
 
     @Test
     fun `login form works after a visit to another tab`() {
-        tabs.openForms()
+        tabs.openFormsStep()
 
-        val login = tabs.openLogin()
-        login.logIn("not-an-email", "12345678")
+        val login = tabs.openLoginStep()
+        login.logInStep("not-an-email", "12345678")
 
-        login.waitForError("Please enter a valid email address")
+        login.waitForErrorStep("Please enter a valid email address")
     }
 }

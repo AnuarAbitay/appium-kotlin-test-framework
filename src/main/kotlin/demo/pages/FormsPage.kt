@@ -27,22 +27,24 @@ class FormsPage : PageBase() {
     @iOSXCUITFindBy(accessibility = "switch-text")
     private lateinit var switchHint: WebElement
 
-    fun typeText(text: String) {
+    fun typeTextStep(text: String) = step("Type \"$text\" into the field") {
         type(input, text)
     }
 
     /** The app repeats the typed text under the field. */
-    fun waitForTypedText(expected: String) {
+    fun waitForTypedTextStep(expected: String) = step("Wait for \"$expected\" under the field") {
         waitForText(typedText, expected)
     }
 
-    fun toggleSwitch() {
+    fun toggleSwitchStep() = step("Toggle the switch") {
         click(switch)
     }
 
-    fun isSwitchOn(): Boolean = isChecked(waitForVisible(switch))
+    fun isSwitchOnStep(): Boolean = step("Check whether the switch is on") {
+        isChecked(waitForVisible(switch))
+    }
 
-    fun waitForSwitchHint(expected: String) {
+    fun waitForSwitchHintStep(expected: String) = step("Wait for the switch hint \"$expected\"") {
         waitForText(switchHint, expected)
     }
 }

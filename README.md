@@ -140,7 +140,7 @@ class LoginPage : PageBase() {
     @iOSXCUITFindBy(accessibility = "logIn")
     private lateinit var logInButton: WebElement
 
-    fun logIn(user: String, secret: String) {
+    fun logInStep(user: String, secret: String) = step("Log in as \"$user\"") {
         type(email, user)
         type(password, secret)
         hideKeyboard()
@@ -152,7 +152,8 @@ class LoginPage : PageBase() {
 `PageBase` finds the session of the current test by itself: a page is simply
 created inside a test. It offers waits (`waitForVisible`, `waitForClickable`,
 `waitForAttribute`, ...), `click`, `type`, `scrollTo`, `swipe`, `isChecked` and
-`hideKeyboard`.
+`hideKeyboard`. `step` shows an action as a step in the Allure report. The name of
+a page method that is a step ends with `Step`.
 
 ### A test
 
@@ -161,15 +162,15 @@ class LoginTest {
 
     @Test
     fun `user logs in`() {
-        LoginPage().logIn("user@example.com", "secret")
-        HomePage().waitForGreeting()
+        LoginPage().logInStep("user@example.com", "secret")
+        HomePage().waitForGreetingStep()
     }
 
     // The session starts with the app in the language of the argument.
     @ParameterizedTest
     @EnumSource(AppLanguage::class)
     fun `login screen opens in every language`(language: AppLanguage) {
-        LoginPage().waitForTitle(language)
+        LoginPage().waitForTitleStep(language)
     }
 }
 ```

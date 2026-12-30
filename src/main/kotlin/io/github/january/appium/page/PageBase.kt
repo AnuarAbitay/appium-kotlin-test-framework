@@ -9,6 +9,7 @@ import io.github.january.appium.device.data.AndroidDevice
 import io.github.january.appium.device.data.Device
 import io.github.january.appium.device.data.IOSDevice
 import io.github.january.appium.session.MobileSessionHolder
+import io.qameta.allure.Allure
 import org.openqa.selenium.By
 import org.openqa.selenium.NoSuchElementException
 import org.openqa.selenium.StaleElementReferenceException
@@ -44,6 +45,10 @@ abstract class PageBase {
     init {
         PageFactory.initElements(AppiumFieldDecorator(driver), this)
     }
+
+    /** Runs [action] as a step named [name] in the Allure report. */
+    protected fun <T> step(name: String, action: () -> T): T =
+        Allure.step(name, Allure.ThrowableRunnable { action() })
 
     fun waitForVisible(
         locator: By,

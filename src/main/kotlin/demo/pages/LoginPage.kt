@@ -24,7 +24,8 @@ class LoginPage : PageBase() {
     @iOSXCUITFindBy(accessibility = "button-LOGIN")
     private lateinit var logInButton: WebElement
 
-    fun logIn(user: String, secret: String) {
+    // The password is left out of the step name on purpose.
+    fun logInStep(user: String, secret: String) = step("Log in as \"$user\"") {
         type(email, user)
         type(password, secret)
         hideKeyboard()
@@ -32,8 +33,10 @@ class LoginPage : PageBase() {
     }
 
     /** A validation message under a field. It has no test id: found by its text. */
-    fun waitForError(message: String) {
-        waitForVisible(text(message))
+    fun waitForErrorStep(message: String) {
+        step("Wait for the error \"$message\"") {
+            waitForVisible(text(message))
+        }
     }
 
     private fun text(value: String): By = when (device) {

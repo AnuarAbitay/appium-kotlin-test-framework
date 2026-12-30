@@ -11,21 +11,21 @@ class FormsTest {
 
     @Test
     fun `typed text is shown under the field`() {
-        val forms = TabBar().openForms()
+        val forms = TabBar().openFormsStep()
 
-        forms.typeText("Mobile tests")
+        forms.typeTextStep("Mobile tests")
 
-        forms.waitForTypedText("Mobile tests")
+        forms.waitForTypedTextStep("Mobile tests")
     }
 
     @Test
     fun `switch turns on`() {
-        val forms = TabBar().openForms()
-        assertFalse(forms.isSwitchOn())
+        val forms = TabBar().openFormsStep()
+        assertFalse(forms.isSwitchOnStep())
 
-        forms.toggleSwitch()
+        forms.toggleSwitchStep()
 
-        forms.waitForSwitchHint("Click to turn the switch OFF")
-        assertTrue(forms.isSwitchOn())
+        forms.waitForSwitchHintStep("Click to turn the switch OFF")
+        assertTrue(forms.isSwitchOnStep())
     }
 }

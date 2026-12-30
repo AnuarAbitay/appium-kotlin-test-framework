@@ -15,10 +15,10 @@ class LoginTest {
         "user@example.com, 1234,     Please enter at least 8 characters"
     )
     fun `wrong input is reported under its field`(email: String, password: String, error: String) {
-        val login = TabBar().openLogin()
+        val login = TabBar().openLoginStep()
 
-        login.logIn(email, password)
+        login.logInStep(email, password)
 
-        login.waitForError(error)
+        login.waitForErrorStep(error)
     }
 }

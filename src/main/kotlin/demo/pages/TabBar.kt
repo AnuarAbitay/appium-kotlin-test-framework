@@ -16,15 +16,15 @@ class TabBar : PageBase() {
     @iOSXCUITFindBy(accessibility = "Login")
     private lateinit var login: WebElement
 
-    fun openForms(): FormsPage {
+    fun openFormsStep(): FormsPage = step("Open the Forms tab") {
         click(forms)
 
-        return FormsPage()
+        FormsPage()
     }
 
-    fun openLogin(): LoginPage {
+    fun openLoginStep(): LoginPage = step("Open the Login tab") {
         click(login)
 
-        return LoginPage()
+        LoginPage()
     }
 }

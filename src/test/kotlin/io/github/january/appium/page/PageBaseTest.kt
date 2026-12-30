@@ -14,6 +14,7 @@ import io.github.january.appium.testing.androidPhone
 import io.github.january.appium.testing.assumeNodeInstalled
 import io.github.january.appium.testing.freePort
 import io.github.january.appium.testing.writeFakeAppium
+import io.qameta.allure.Allure
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -40,6 +41,8 @@ class PageBaseTest {
         lateinit var card: WebElement
 
         fun element(id: String): WebElement = driver.findElement(AppiumBy.id(id))
+
+        fun payStep(): String = step("Pay") { "paid" }
     }
 
     @BeforeEach
@@ -52,6 +55,16 @@ class PageBaseTest {
         MobileSessionHolder.clear()
         File(dir, "routes.json").delete()
         File(dir, "requests.log").delete()
+    }
+
+    @Test
+    fun `step returns the result of its action and is in the Allure report`() {
+        val result = TestPage().payStep()
+
+        val steps = mutableListOf<String>()
+        Allure.getLifecycle().updateTest { test -> test.steps.mapTo(steps) { it.name } }
+        assertEquals("paid", result)
+        assertEquals(listOf("Pay"), steps)
     }
 
     @Test
