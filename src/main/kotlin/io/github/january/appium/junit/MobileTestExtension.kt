@@ -178,7 +178,7 @@ class MobileTestExtension :
     // and a failed screenshot must not cost the page source.
     // Each has a time limit: an Appium that stopped answering must not hold the device.
     private fun attachFailureState(session: MobileSession) {
-        val _ = runCatching {
+        try {
             val screenshot = withTimeLimit(FAILURE_STATE_TIMEOUT, "Screenshot on '${session.device.id}'") {
                 session.driver.getScreenshotAs(OutputType.BYTES)
             }
@@ -189,10 +189,11 @@ class MobileTestExtension :
                 screenshot.inputStream(),
                 AttachmentOptions.withFileExtension("png")
             )
+        } catch (_: Throwable) {
         }
 
         // The element tree: shows why a locator found nothing.
-        val _ = runCatching {
+        try {
             val pageSource = withTimeLimit(FAILURE_STATE_TIMEOUT, "Page source on '${session.device.id}'") {
                 session.driver.pageSource
             }
@@ -203,6 +204,7 @@ class MobileTestExtension :
                 pageSource,
                 AttachmentOptions.withFileExtension("xml")
             )
+        } catch (_: Throwable) {
         }
     }
 

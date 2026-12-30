@@ -107,10 +107,11 @@ object CommandExecutor : CommandRunner {
     /** Copies [stream] line by line: whole lines of stdout and stderr never mix in one line. */
     private fun read(stream: InputStream, vararg into: StringWriter): Thread {
         return Thread.startVirtualThread {
-            val _ = runCatching {
+            try {
                 stream.bufferedReader().useLines { lines ->
                     lines.forEach { line -> into.forEach { it.write(line + "\n") } }
                 }
+            } catch (_: Throwable) {
             }
         }
     }

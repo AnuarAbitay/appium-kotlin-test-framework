@@ -71,8 +71,9 @@ class AppiumServerFactory(
 
             return service
         } catch (exception: Exception) {
-            val _ = runCatching {
+            try {
                 service.stop()
+            } catch (_: Throwable) {
             }
 
             throw IllegalStateException(

@@ -48,7 +48,10 @@ class AppiumServerTest {
         listen(bad.serverPort, scriptName = "other-service.js")
         val manager = AppiumServerManager(AppiumServerFactory(fakeAppium().path))
 
-        val _ = runCatching { manager.startServersForDevices(listOf(good, bad)) }
+        try {
+            manager.startServersForDevices(listOf(good, bad))
+        } catch (_: Throwable) {
+        }
 
         assertFalse(manager.isServerRunningForDevice(good))
         assertFalse(isListening(good.serverPort))
@@ -161,10 +164,11 @@ class AppiumServerTest {
 
     /** Fire-and-forget request: a crashing or hung server never answers. */
     private fun send(port: Int, path: String) {
-        val _ = runCatching {
+        try {
             val connection = java.net.URI("http://127.0.0.1:$port$path").toURL().openConnection()
             connection.readTimeout = 500
             connection.getInputStream().close()
+        } catch (_: Throwable) {
         }
     }
 
