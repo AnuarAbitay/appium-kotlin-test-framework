@@ -121,7 +121,7 @@ or as `-D` on the command line, for example
 
 ## Writing tests
 
-Mobile tests live in `src/mobileTest/kotlin`.
+Pages live in `src/main/kotlin`, tests and suites in `src/mobileTest/kotlin`.
 
 ### A page
 
@@ -223,10 +223,11 @@ rounds before it, `<id>.failed-<n>.log` an Appium server that died and was resta
 
 ## Example
 
-`src/mobileTest/kotlin/demo` tests the
+The example tests the
 [WebdriverIO native demo app](https://github.com/webdriverio/native-demo-app),
-one React Native app for both platforms: three pages, tests of its Forms and
-Login tabs and a suite per platform.
+one React Native app for both platforms: three pages in
+`src/main/kotlin/demo/pages`, tests of its Forms and Login tabs and a suite per
+platform in `src/mobileTest/kotlin/demo`.
 
 1. Download `android.wdio.native.app.v2.2.0.apk` and
    `ios.simulator.wdio.native.app.v2.2.0.zip` from the
