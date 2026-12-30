@@ -1,9 +1,11 @@
 package demo.tests
 
 import demo.pages.TabBar
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 
+@DisplayName("Login tab")
 class LoginTest {
 
     // Every row is a test of its own: a fresh session with a clean app.

@@ -3,8 +3,10 @@ package demo.tests
 import demo.pages.TabBar
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 
+@DisplayName("Forms tab")
 class FormsTest {
 
     @Test

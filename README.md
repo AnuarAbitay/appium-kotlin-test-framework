@@ -175,7 +175,9 @@ class LoginTest {
 ```
 
 Test classes need no annotations: the framework's JUnit extension is registered
-automatically and gives every test a device and a session.
+automatically and gives every test a device and a session. `@DisplayName` on a
+class is its name in the Allure report; without it the report shows the full
+class name.
 
 ### A suite
 
