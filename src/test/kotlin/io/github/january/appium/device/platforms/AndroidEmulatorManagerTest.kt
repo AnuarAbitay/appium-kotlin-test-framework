@@ -7,6 +7,7 @@ import io.github.january.appium.testing.androidEmulator
 import io.github.january.appium.testing.captureWarnings
 import io.github.january.appium.testing.failed
 import io.github.january.appium.testing.ok
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -126,6 +127,19 @@ class AndroidEmulatorManagerTest {
 
         assertThrows<IllegalStateException> { manager.shutdownEmulators(listOf(emulator)) }
         assertTrue(process.destroyed)
+    }
+
+    // On a cold ADB server parallel adb clients all try to start it, and all but one fail.
+    @Test
+    fun `ADB server is started once, before adb is called for every emulator`() {
+        val adb = FakeAdb(listed = mapOf("emulator-5554" to "device"))
+        val second = emulator.copy(id = "android-emulator-2", udid = "emulator-5556", avdPort = 5556)
+
+        AndroidEmulatorManager(adb.commands).shutdownEmulators(listOf(emulator, second))
+
+        val adbCalls = adb.commands.calls.filter { it.first() == "adb" }
+        assertEquals(listOf("adb", "start-server"), adbCalls.first())
+        assertEquals(1, adbCalls.count { it == listOf("adb", "start-server") })
     }
 
     /** Remark 3: other devices on the machine must keep their ADB connection. */

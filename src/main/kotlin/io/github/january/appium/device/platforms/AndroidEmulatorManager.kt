@@ -117,6 +117,8 @@ class AndroidEmulatorManager(
             return@coroutineScope
         }
 
+        startAdbServer()
+
         devices
             .map { device ->
                 async(IO) {
@@ -124,6 +126,21 @@ class AndroidEmulatorManager(
                 }
             }
             .awaitAll()
+    }
+
+    /**
+     * Once, before adb is called for several devices at the same time: every adb
+     * client starts a missing ADB server by itself, and all but one of them fail.
+     * A server that is already running is left as it is.
+     */
+    private fun startAdbServer() {
+        val result = commands.execute("adb", "start-server")
+
+        check(result.isSuccessful) {
+            "Failed to start the ADB server. " +
+                    "Exit code: ${result.exitCode}. " +
+                    "Output: ${result.output}"
+        }
     }
 
     private fun startAndPrepareEmulator(
