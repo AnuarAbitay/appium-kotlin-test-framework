@@ -11,7 +11,7 @@ repositories {
 }
 
 kotlin {
-    jvmToolchain(24)
+    jvmToolchain(25)
 }
 
 // One JUnit version for the framework and both test suites.

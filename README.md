@@ -55,7 +55,7 @@ every test    MobileTestExtension
 
 ## Requirements
 
-- JDK 24
+- JDK 25
 - Node.js and Appium 2 or later with its drivers:
   ```bash
   npm install -g appium
