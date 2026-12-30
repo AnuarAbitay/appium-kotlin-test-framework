@@ -16,6 +16,7 @@ import java.net.InetAddress
 import java.net.Socket
 import java.nio.file.Path
 import java.time.Duration
+import kotlin.io.path.invariantSeparatorsPathString
 
 /**
  * Runs the factory and manager against a fake Appium: a small node script
@@ -95,7 +96,7 @@ class AppiumServerTest {
         val arguments = argumentsFile(device.serverPort).readLines()
 
         assertTrue(arguments.contains("error:debug"), arguments.toString())
-        assertTrue(arguments.any { it.endsWith("appium-logs/ios-1.log") }, arguments.toString())
+        assertTrue(arguments.any { File(it).invariantSeparatorsPath.endsWith("appium-logs/ios-1.log") }, arguments.toString())
     }
 
     // A retry round starts the servers again: the log of the round that failed must stay.
@@ -195,7 +196,7 @@ class AppiumServerTest {
             const args = process.argv.slice(2);
             const port = Number(args[args.indexOf('--port') + 1]);
             const fs = require('fs');
-            fs.writeFileSync('${dir.toAbsolutePath()}/' + port + '.args', args.join('\n'));
+            fs.writeFileSync('${dir.toAbsolutePath().invariantSeparatorsPathString}/' + port + '.args', args.join('\n'));
             if (args.includes('--log')) fs.writeFileSync(args[args.indexOf('--log') + 1], 'server started on ' + port + '\n');
             let hung = false;
             require('http')

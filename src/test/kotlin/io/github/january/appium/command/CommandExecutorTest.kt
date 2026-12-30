@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.io.path.exists
 import kotlin.io.path.readText
@@ -20,8 +21,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTimedValue
 
 /**
- * Uses plain Unix tools (sh, sleep, echo), so it runs on macOS and Linux
- * without Android SDK or Xcode.
+ * Uses plain Unix tools (sh, sleep, echo), so it runs on macOS, Linux and
+ * Windows with Git (its usr/bin on PATH), without Android SDK or Xcode.
  */
 class CommandExecutorTest {
 
@@ -147,26 +148,17 @@ class CommandExecutorTest {
     fun `timeout stops child processes, not only the command itself`(
         @TempDir dir: Path
     ) {
-        val pidFile = dir.resolve("child.pid")
-
-        CommandExecutor.execute(
-            "sh", "-c", "sleep 30 >/dev/null 2>&1 & echo \$! > $pidFile; wait",
-            timeout = 1.seconds
-        )
-
-        assertTrue(pidFile.exists(), "child pid was not written")
-
-        val child = ProcessHandle.of(pidFile.readText().trim().toLong())
+        val child = if (IS_WINDOWS) timedOutWindowsChild() else timedOutUnixChild(dir)
 
         try {
             Thread.sleep(300)
 
             assertFalse(
-                child.map(ProcessHandle::isAlive).orElse(false),
-                "child 'sleep 30' outlived the timed-out command"
+                child?.isAlive ?: false,
+                "the child outlived the timed-out command"
             )
         } finally {
-            child.ifPresent { it.destroyForcibly() }
+            child?.destroyForcibly()
         }
     }
 
@@ -214,5 +206,44 @@ class CommandExecutorTest {
             .waitFor()
 
         assertEquals("out\nerr\n", outputFile.readText())
+    }
+
+    /** Null if the child is already gone. */
+    private fun timedOutUnixChild(dir: Path): ProcessHandle? {
+        val pidFile = dir.resolve("child.pid")
+
+        CommandExecutor.execute(
+            "sh", "-c", "sleep 30 >/dev/null 2>&1 & echo \$! > $pidFile; wait",
+            timeout = 1.seconds
+        )
+
+        assertTrue(pidFile.exists(), "child pid was not written")
+
+        return ProcessHandle.of(pidFile.readText().trim().toLong()).orElse(null)
+    }
+
+    /**
+     * Not sh: Windows does not see the programs that sh of Git starts as its children.
+     * Only this test runs ping, so the child is found by its name.
+     */
+    private fun timedOutWindowsChild(): ProcessHandle {
+        val command = CompletableFuture.runAsync {
+            CommandExecutor.execute("cmd", "/c", "ping -n 30 127.0.0.1 >NUL", timeout = 3.seconds)
+        }
+
+        var child: ProcessHandle? = null
+        while (child == null && !command.isDone) {
+            Thread.sleep(50)
+            child = ProcessHandle.current().descendants()
+                .filter { it.info().command().orElse("").endsWith("ping.exe", ignoreCase = true) }
+                .findFirst().orElse(null)
+        }
+        command.join()
+
+        return checkNotNull(child) { "child ping was not started" }
+    }
+
+    private companion object {
+        val IS_WINDOWS = System.getProperty("os.name").startsWith("Windows")
     }
 }

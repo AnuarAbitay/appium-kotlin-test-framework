@@ -32,7 +32,7 @@ class FrameworkRuntimeAppPathTest {
             create(config(simulatorApp = "/no/such/App.app", realDeviceApp = ""))
         }
 
-        assertTrue(error.message!!.contains("/no/such/App.app"), error.message)
+        assertTrue(error.message!!.contains(File("/no/such/App.app").path), error.message)
     }
 
     @Test

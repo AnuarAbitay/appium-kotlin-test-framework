@@ -22,7 +22,7 @@ fun writeFakeAppium(dir: File): File {
         const fs = require('fs');
         const args = process.argv.slice(2);
         const port = Number(args[args.indexOf('--port') + 1]);
-        const dir = '${dir.absolutePath}';
+        const dir = '${dir.absoluteFile.invariantSeparatorsPath}';
         let sessions = 0;
         let routesText = '';
         let used = {};
